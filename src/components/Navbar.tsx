@@ -9,19 +9,21 @@ import {
   UserCheck, 
   ChevronDown,
   Sparkles,
-  ShieldCheck
+  ShieldCheck,
+  CreditCard
 } from 'lucide-react';
 import { AppUser, RoleDefinition } from '../types';
 
 interface NavbarProps {
-  currentTab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles';
-  onSelectTab: (tab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles') => void;
+  currentTab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription';
+  onSelectTab: (tab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription') => void;
   currentUser: AppUser;
   availableUsers: AppUser[];
   roles: RoleDefinition[];
   onSwitchUser: (user: AppUser) => void;
   onNewForm: () => void;
   userPermissions: string[];
+  activePlanName?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -33,6 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSwitchUser,
   onNewForm,
   userPermissions = [],
+  activePlanName,
 }) => {
   const [userDropdownOpen, setUserDropdownOpen] = React.useState(false);
 
@@ -51,6 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const canViewSubmissions = (userPermissions || []).includes('submissions.view');
   const canManageRoles = (userPermissions || []).includes('roles.manage');
   const canViewDatabase = (userPermissions || []).includes('database.view');
+  const canManageBilling = (userPermissions || []).includes('billing.manage');
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
@@ -153,6 +157,29 @@ export const Navbar: React.FC<NavbarProps> = ({
                 MySQL & Laravel 13
               </button>
             )}
+
+            <button
+              onClick={() => onSelectTab('subscription')}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                currentTab === 'subscription'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <CreditCard className={`w-3.5 h-3.5 ${currentTab === 'subscription' ? 'text-white' : 'text-slate-600'}`} />
+              <span>Suscripción</span>
+              {activePlanName && canManageBilling && (
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded font-bold border ${
+                    currentTab === 'subscription'
+                      ? 'bg-slate-800 text-slate-200 border-slate-700'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {activePlanName}
+                </span>
+              )}
+            </button>
           </nav>
         </div>
 

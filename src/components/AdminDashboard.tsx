@@ -16,7 +16,8 @@ import {
   Sparkles,
   ShieldCheck,
   Shield,
-  ArrowRight
+  ArrowRight,
+  CreditCard
 } from 'lucide-react';
 import { Form, FormSubmission, AppUser, RoleDefinition } from '../types';
 import { FormPreviewModal } from './FormPreviewModal';
@@ -29,6 +30,7 @@ interface AdminDashboardProps {
   currentUser: AppUser;
   roles: RoleDefinition[];
   userPermissions: string[];
+  activePlanName?: string;
   onEditForm: (formId: string) => void;
   onViewSubmissions: (formId: string) => void;
   onNewForm: () => void;
@@ -37,6 +39,7 @@ interface AdminDashboardProps {
   onSelectTemplate: (templateType: string) => void;
   onNewSubmission: (submission: FormSubmission) => void;
   onOpenRolesTab: () => void;
+  onOpenSubscriptionTab?: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -46,6 +49,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   currentUser,
   roles = [],
   userPermissions = [],
+  activePlanName = 'Professional',
   onEditForm,
   onViewSubmissions,
   onNewForm,
@@ -54,6 +58,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSelectTemplate,
   onNewSubmission,
   onOpenRolesTab,
+  onOpenSubscriptionTab,
 }) => {
   const [activeTab, setActiveTab] = useState<'forms' | 'users' | 'templates'>('forms');
   const [searchQuery, setSearchQuery] = useState('');
@@ -117,6 +122,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               >
                 <Shield className="w-3.5 h-3.5 text-slate-300" />
                 <span>Gestionar Roles</span>
+              </button>
+            )}
+
+            {onOpenSubscriptionTab && (
+              <button
+                onClick={onOpenSubscriptionTab}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-md text-xs font-semibold transition-colors border border-slate-700"
+              >
+                <CreditCard className="w-3.5 h-3.5 text-slate-300" />
+                <span>Plan: {activePlanName}</span>
               </button>
             )}
           </div>
@@ -300,7 +315,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     return (
                       <tr key={form.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-5">
-                          <div className="font-bold text-slate-900 text-xs">{form.title}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 text-xs">{form.title}</span>
+                            {form.subscriptionConfig?.enabled && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-900 text-white text-[10px] font-bold">
+                                <CreditCard className="w-2.5 h-2.5" />
+                                ${form.subscriptionConfig.priceUsd} USD
+                              </span>
+                            )}
+                          </div>
                           <p className="text-slate-500 text-[11px] mt-0.5 line-clamp-1 max-w-sm">
                             {form.description}
                           </p>

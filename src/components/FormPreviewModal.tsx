@@ -9,10 +9,13 @@ import {
   Upload, 
   Eraser, 
   AlertCircle,
-  FileCheck
+  FileCheck,
+  CreditCard,
+  ArrowLeft
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { Form, FormField, FormSubmission } from '../types';
+import { Form, FormField, FormSubmission, SavedPaymentMethod } from '../types';
+import { USPaymentForm } from './USPaymentForm';
 
 interface FormPreviewModalProps {
   form: Form;
@@ -31,7 +34,9 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isPaymentStep, setIsPaymentStep] = useState(false);
   const [lastSubmissionId, setLastSubmissionId] = useState<string>('');
+  const [paidSummary, setPaidSummary] = useState<string>('');
 
   // Canvas signature state
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -43,6 +48,8 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
       setFormData({});
       setErrors({});
       setIsSubmitted(false);
+      setIsPaymentStep(false);
+      setPaidSummary('');
       setHasSignature(false);
     }
   }, [isOpen]);
@@ -185,6 +192,16 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
       return;
     }
 
+    // If Paid Subscription Mode is enabled on this form, move to US Payment Step first
+    if (form.subscriptionConfig?.enabled && !isPaymentStep) {
+      setIsPaymentStep(true);
+      return;
+    }
+
+    finalizeSubmission();
+  };
+
+  const finalizeSubmission = (paymentMethod?: SavedPaymentMethod) => {
     // Success! Fire celebration confetti
     confetti({
       particleCount: 80,
@@ -195,11 +212,28 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
     const subId = `sub-${Math.floor(1000 + Math.random() * 9000)}`;
     setLastSubmissionId(subId);
 
+    const intervalText =
+      form.subscriptionConfig?.interval === 'annual'
+        ? 'Anual'
+        : form.subscriptionConfig?.interval === 'monthly'
+        ? 'Mensual'
+        : 'Pago Único';
+
+    const paymentNote = paymentMethod
+      ? `${paymentMethod.label} — $${form.subscriptionConfig?.priceUsd.toFixed(2)} USD (${intervalText})`
+      : '';
+
+    if (paymentNote) {
+      setPaidSummary(paymentNote);
+    }
+
     const newSubmission: FormSubmission = {
       id: subId,
       formId: form.id,
       formTitle: form.title,
-      data: { ...formData },
+      data: paymentNote
+        ? { ...formData, Suscripcion_Pago_USA: paymentNote }
+        : { ...formData },
       createdAt: new Date().toISOString(),
       status: 'new',
       ipAddress: '190.85.120.4',
@@ -209,6 +243,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
       onSubmitSuccess(newSubmission);
     }
 
+    setIsPaymentStep(false);
     setIsSubmitted(true);
   };
 
@@ -599,14 +634,23 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                   {form.theme.thankYouMessage ||
                     'Hemos registrado tus respuestas en el sistema de manera segura.'}
                 </p>
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 inline-block text-xs text-slate-500">
-                  ID de Envío generado: <strong className="text-slate-800">#{lastSubmissionId}</strong>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 inline-block text-xs text-slate-500 space-y-1">
+                  <div>
+                    ID de Envío generado: <strong className="text-slate-800">#{lastSubmissionId}</strong>
+                  </div>
+                  {paidSummary && (
+                    <div className="text-emerald-700 font-semibold">
+                      Pago verificado: {paidSummary}
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-4 flex justify-center gap-3">
                   <button
                     onClick={() => {
                       setIsSubmitted(false);
+                      setIsPaymentStep(false);
+                      setPaidSummary('');
                       setFormData({});
                       setErrors({});
                     }}
@@ -621,6 +665,53 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                     Cerrar simulador
                   </button>
                 </div>
+              </div>
+            ) : isPaymentStep && form.subscriptionConfig?.enabled ? (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setIsPaymentStep(false)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 mb-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Volver al formulario
+                    </button>
+                    <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                      <CreditCard className="w-5 h-5 text-slate-800" />
+                      {form.subscriptionConfig.planTitle}
+                    </h2>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xl font-extrabold text-slate-900">
+                      ${form.subscriptionConfig.priceUsd.toFixed(2)} USD
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {form.subscriptionConfig.interval === 'annual'
+                        ? 'Suscripción Anual'
+                        : form.subscriptionConfig.interval === 'monthly'
+                        ? 'Suscripción Mensual'
+                        : 'Pago Único'}
+                    </div>
+                  </div>
+                </div>
+
+                <USPaymentForm
+                  amountUsd={form.subscriptionConfig.priceUsd}
+                  intervalLabel={
+                    form.subscriptionConfig.interval === 'annual'
+                      ? 'año'
+                      : form.subscriptionConfig.interval === 'monthly'
+                      ? 'mes'
+                      : 'pago único'
+                  }
+                  acceptedMethods={form.subscriptionConfig.acceptedMethods}
+                  showSaveOption={false}
+                  submitLabel={`Confirmar Pago de $${form.subscriptionConfig.priceUsd.toFixed(2)} USD y Enviar`}
+                  onCompletePayment={({ method }) => finalizeSubmission(method)}
+                  onCancel={() => setIsPaymentStep(false)}
+                />
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
@@ -680,13 +771,28 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                 </div>
 
                 {/* Submit Action */}
-                <div className="pt-4 border-t border-slate-200 flex justify-end">
+                <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
+                  {form.subscriptionConfig?.enabled ? (
+                    <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-slate-800" />
+                      Suscripción: ${form.subscriptionConfig.priceUsd.toFixed(2)} USD /{' '}
+                      {form.subscriptionConfig.interval === 'annual'
+                        ? 'año'
+                        : form.subscriptionConfig.interval === 'monthly'
+                        ? 'mes'
+                        : 'único'}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
                   <button
                     type="submit"
                     style={{ backgroundColor: form.theme.primaryColor || '#2563eb' }}
                     className="px-6 py-2.5 text-white font-semibold rounded-xl text-sm shadow-sm hover:opacity-95 active:scale-98 transition-all"
                   >
-                    {form.theme.submitButtonText || 'Enviar Formulario'}
+                    {form.subscriptionConfig?.enabled
+                      ? `Continuar al Pago ($${form.subscriptionConfig.priceUsd.toFixed(2)} USD)`
+                      : form.theme.submitButtonText || 'Enviar Formulario'}
                   </button>
                 </div>
               </form>

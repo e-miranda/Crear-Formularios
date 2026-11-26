@@ -1,12 +1,32 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Form, FormSubmission, AppUser, RoleDefinition } from './types';
-import { INITIAL_FORMS, INITIAL_SUBMISSIONS, INITIAL_USERS, INITIAL_ROLES } from './mockData';
+import {
+  Form,
+  FormSubmission,
+  AppUser,
+  RoleDefinition,
+  SubscriptionState,
+  SavedPaymentMethod,
+  SubscriptionInvoice,
+  SubscriptionPlan,
+  BillingCycle,
+} from './types';
+import {
+  INITIAL_FORMS,
+  INITIAL_SUBMISSIONS,
+  INITIAL_USERS,
+  INITIAL_ROLES,
+  INITIAL_SUBSCRIPTION,
+  INITIAL_PAYMENT_METHODS,
+  INITIAL_INVOICES,
+  SUBSCRIPTION_PLANS,
+} from './mockData';
 import { Navbar } from './components/Navbar';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FormBuilder } from './components/FormBuilder/FormBuilder';
 import { SubmissionsView } from './components/SubmissionsView';
 import { LaravelMySQLView } from './components/LaravelMySQLView';
 import { RolesPermissionsManager } from './components/RolesPermissionsManager';
+import { SubscriptionManager } from './components/SubscriptionManager';
 
 export default function App() {
   // Local storage persistence with safe fallback
@@ -31,7 +51,16 @@ export default function App() {
   const [roles, setRoles] = useState<RoleDefinition[]>(() => {
     try {
       const saved = localStorage.getItem('formcraft_roles');
-      return saved ? JSON.parse(saved) : INITIAL_ROLES;
+      if (saved) {
+        const parsed: RoleDefinition[] = JSON.parse(saved);
+        // Ensure system owner & admin roles always get billing.manage if upgraded from older cache
+        return parsed.map((r) =>
+          (r.id === 'owner' || r.id === 'admin') && !r.permissions.includes('billing.manage')
+            ? { ...r, permissions: [...r.permissions, 'billing.manage'] }
+            : r
+        );
+      }
+      return INITIAL_ROLES;
     } catch {
       return INITIAL_ROLES;
     }
@@ -46,12 +75,39 @@ export default function App() {
     }
   });
 
+  const [subscription, setSubscription] = useState<SubscriptionState>(() => {
+    try {
+      const saved = localStorage.getItem('formcraft_subscription');
+      return saved ? JSON.parse(saved) : INITIAL_SUBSCRIPTION;
+    } catch {
+      return INITIAL_SUBSCRIPTION;
+    }
+  });
+
+  const [paymentMethods, setPaymentMethods] = useState<SavedPaymentMethod[]>(() => {
+    try {
+      const saved = localStorage.getItem('formcraft_payment_methods');
+      return saved ? JSON.parse(saved) : INITIAL_PAYMENT_METHODS;
+    } catch {
+      return INITIAL_PAYMENT_METHODS;
+    }
+  });
+
+  const [invoices, setInvoices] = useState<SubscriptionInvoice[]>(() => {
+    try {
+      const saved = localStorage.getItem('formcraft_invoices');
+      return saved ? JSON.parse(saved) : INITIAL_INVOICES;
+    } catch {
+      return INITIAL_INVOICES;
+    }
+  });
+
   const [currentUser, setCurrentUser] = useState<AppUser>(() => {
     return users[0] || INITIAL_USERS[0];
   });
 
   const [currentTab, setCurrentTab] = useState<
-    'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles'
+    'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription'
   >('admin');
 
   const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || 'form-1');
@@ -62,7 +118,6 @@ export default function App() {
     if (userRole) {
       return userRole.permissions;
     }
-    // Fallback: if role is owner give all, else give basic
     if (currentUser?.role === 'owner') {
       return [
         'forms.view',
@@ -75,6 +130,7 @@ export default function App() {
         'submissions.change_status',
         'users.manage',
         'roles.manage',
+        'billing.manage',
         'database.view',
       ];
     }
@@ -113,11 +169,37 @@ export default function App() {
     }
   }, [users]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('formcraft_subscription', JSON.stringify(subscription));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [subscription]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('formcraft_payment_methods', JSON.stringify(paymentMethods));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [paymentMethods]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('formcraft_invoices', JSON.stringify(invoices));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [invoices]);
+
   const activeForm = forms.find((f) => f.id === activeFormId) || forms[0] || INITIAL_FORMS[0];
+  const activePlan =
+    SUBSCRIPTION_PLANS.find((p) => p.id === subscription.planId) || SUBSCRIPTION_PLANS[0];
 
   // Handle switching tabs with permission guard
   const handleSelectTab = (
-    tab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles'
+    tab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription'
   ) => {
     if (tab === 'builder' && !userPermissions.includes('forms.edit') && !userPermissions.includes('forms.create')) {
       alert('Tu rol actual no tiene permisos para editar la estructura del formulario.');
@@ -350,6 +432,102 @@ export default function App() {
     }
   };
 
+  // Subscription & US Payment Handlers
+  const handleChangeSubscription = (
+    nextPlan: SubscriptionPlan,
+    cycle: BillingCycle,
+    paymentMethod: SavedPaymentMethod,
+    saveMethodToVault: boolean
+  ) => {
+    if (!userPermissions.includes('billing.manage')) return;
+
+    const now = new Date();
+    const nextEnd = new Date(now);
+    if (cycle === 'annual') {
+      nextEnd.setFullYear(nextEnd.getFullYear() + 1);
+    } else {
+      nextEnd.setMonth(nextEnd.getMonth() + 1);
+    }
+
+    setSubscription({
+      planId: nextPlan.id,
+      billingCycle: cycle,
+      status: 'active',
+      currentPeriodEnd: nextEnd.toISOString(),
+      autoRenew: true,
+    });
+
+    if (saveMethodToVault) {
+      setPaymentMethods((prev) => {
+        const exists = prev.some((m) => m.id === paymentMethod.id);
+        if (exists) return prev;
+        return [paymentMethod, ...prev];
+      });
+    }
+
+    const amountUsd =
+      cycle === 'annual' ? nextPlan.annualMonthlyPriceUsd * 12 : nextPlan.monthlyPriceUsd;
+
+    if (amountUsd > 0) {
+      const invNum = `INV-US-${now.getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const newInvoice: SubscriptionInvoice = {
+        id: `inv-${Date.now()}`,
+        invoiceNumber: invNum,
+        date: now.toISOString(),
+        planId: nextPlan.id,
+        planName: `${nextPlan.name} (${cycle === 'annual' ? 'Anual' : 'Mensual'})`,
+        billingCycle: cycle,
+        amountUsd,
+        paymentMethodSummary: paymentMethod.label,
+        paymentType: paymentMethod.type,
+        status: 'paid',
+        billingEmail: currentUser.email,
+      };
+      setInvoices((prev) => [newInvoice, ...prev]);
+    }
+  };
+
+  const handleToggleAutoRenew = () => {
+    if (!userPermissions.includes('billing.manage')) return;
+    setSubscription((prev) => ({
+      ...prev,
+      autoRenew: !prev.autoRenew,
+      status: !prev.autoRenew ? 'active' : prev.status,
+    }));
+  };
+
+  const handleCancelSubscription = () => {
+    if (!userPermissions.includes('billing.manage')) return;
+    setSubscription((prev) => ({
+      ...prev,
+      autoRenew: false,
+      status: 'canceled',
+    }));
+  };
+
+  const handleAddPaymentMethod = (method: SavedPaymentMethod) => {
+    if (!userPermissions.includes('billing.manage')) return;
+    setPaymentMethods((prev) => [method, ...prev.map((m) => ({ ...m, isDefault: false }))]);
+  };
+
+  const handleSetDefaultPaymentMethod = (methodId: string) => {
+    if (!userPermissions.includes('billing.manage')) return;
+    setPaymentMethods((prev) =>
+      prev.map((m) => ({ ...m, isDefault: m.id === methodId }))
+    );
+  };
+
+  const handleDeletePaymentMethod = (methodId: string) => {
+    if (!userPermissions.includes('billing.manage')) return;
+    setPaymentMethods((prev) => {
+      const filtered = prev.filter((m) => m.id !== methodId);
+      if (filtered.length > 0 && !filtered.some((m) => m.isDefault)) {
+        filtered[0] = { ...filtered[0], isDefault: true };
+      }
+      return filtered;
+    });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
       {/* Navigation Bar with Role Switcher */}
@@ -362,6 +540,7 @@ export default function App() {
         onSwitchUser={setCurrentUser}
         onNewForm={handleCreateNewForm}
         userPermissions={userPermissions}
+        activePlanName={activePlan.name}
       />
 
       {/* Main Content Areas */}
@@ -374,6 +553,7 @@ export default function App() {
             currentUser={currentUser}
             roles={roles}
             userPermissions={userPermissions}
+            activePlanName={activePlan.name}
             onEditForm={(formId) => {
               setActiveFormId(formId);
               setCurrentTab('builder');
@@ -388,6 +568,7 @@ export default function App() {
             onSelectTemplate={handleSelectTemplate}
             onNewSubmission={handleNewSubmission}
             onOpenRolesTab={() => setCurrentTab('roles')}
+            onOpenSubscriptionTab={() => setCurrentTab('subscription')}
           />
         )}
 
@@ -420,6 +601,7 @@ export default function App() {
               currentUser={currentUser}
               roles={roles}
               userPermissions={userPermissions}
+              activePlanName={activePlan.name}
               onEditForm={(formId) => {
                 setActiveFormId(formId);
                 setCurrentTab('builder');
@@ -434,6 +616,7 @@ export default function App() {
               onSelectTemplate={handleSelectTemplate}
               onNewSubmission={handleNewSubmission}
               onOpenRolesTab={() => setCurrentTab('roles')}
+              onOpenSubscriptionTab={() => setCurrentTab('subscription')}
             />
           </div>
         )}
@@ -449,6 +632,24 @@ export default function App() {
             onDeleteRole={handleDeleteRole}
             onSaveUser={handleSaveUser}
             onDeleteUser={handleDeleteUser}
+          />
+        )}
+
+        {currentTab === 'subscription' && (
+          <SubscriptionManager
+            subscription={subscription}
+            paymentMethods={paymentMethods}
+            invoices={invoices}
+            currentUser={currentUser}
+            formsCount={forms.length}
+            usersCount={users.length}
+            canManageBilling={userPermissions.includes('billing.manage')}
+            onChangeSubscription={handleChangeSubscription}
+            onToggleAutoRenew={handleToggleAutoRenew}
+            onCancelSubscription={handleCancelSubscription}
+            onAddPaymentMethod={handleAddPaymentMethod}
+            onSetDefaultPaymentMethod={handleSetDefaultPaymentMethod}
+            onDeletePaymentMethod={handleDeletePaymentMethod}
           />
         )}
       </main>

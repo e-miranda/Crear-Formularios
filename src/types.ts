@@ -73,6 +73,7 @@ export interface Form {
   creatorId: string;
   creatorName: string;
   submissionCount: number;
+  subscriptionConfig?: FormSubscriptionConfig;
 }
 
 export interface FormSubmission {
@@ -90,7 +91,7 @@ export type JotformRole = string;
 export interface AppPermission {
   key: string;
   name: string;
-  category: 'Formularios' | 'Respuestas' | 'Seguridad y Roles' | 'Sistema';
+  category: 'Formularios' | 'Respuestas' | 'Seguridad y Roles' | 'Facturación' | 'Sistema';
   description: string;
 }
 
@@ -114,3 +115,80 @@ export interface AppUser {
   department: string;
   status: 'active' | 'inactive';
 }
+
+export type SubscriptionPlanId = 'starter' | 'pro' | 'business' | 'enterprise';
+export type BillingCycle = 'monthly' | 'annual';
+
+export type USPaymentMethodType =
+  | 'card'
+  | 'ach'
+  | 'apple_pay'
+  | 'google_pay'
+  | 'paypal'
+  | 'venmo'
+  | 'cash_app';
+
+export type CardBrand = 'visa' | 'mastercard' | 'amex' | 'discover' | 'unknown';
+
+export interface SubscriptionPlan {
+  id: SubscriptionPlanId;
+  name: string;
+  tagline: string;
+  monthlyPriceUsd: number;
+  annualMonthlyPriceUsd: number;
+  maxForms: number | 'unlimited';
+  maxSubmissionsPerMonth: number | 'unlimited';
+  maxSeats: number | 'unlimited';
+  popular?: boolean;
+  features: string[];
+}
+
+export interface SavedPaymentMethod {
+  id: string;
+  type: USPaymentMethodType;
+  label: string;
+  brand?: CardBrand;
+  last4?: string;
+  expMonth?: string;
+  expYear?: string;
+  bankName?: string;
+  accountType?: 'checking' | 'savings';
+  walletHandle?: string;
+  holderName: string;
+  billingZip?: string;
+  billingState?: string;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface SubscriptionInvoice {
+  id: string;
+  invoiceNumber: string;
+  date: string;
+  planId: SubscriptionPlanId;
+  planName: string;
+  billingCycle: BillingCycle;
+  amountUsd: number;
+  paymentMethodSummary: string;
+  paymentType: USPaymentMethodType;
+  status: 'paid' | 'pending' | 'refunded';
+  billingEmail: string;
+}
+
+export interface SubscriptionState {
+  planId: SubscriptionPlanId;
+  billingCycle: BillingCycle;
+  status: 'active' | 'trialing' | 'canceled';
+  currentPeriodEnd: string;
+  autoRenew: boolean;
+}
+
+export interface FormSubscriptionConfig {
+  enabled: boolean;
+  planTitle: string;
+  priceUsd: number;
+  interval: 'monthly' | 'annual' | 'one_time';
+  description?: string;
+  acceptedMethods: USPaymentMethodType[];
+}
+
