@@ -1,23 +1,22 @@
-import React, { useState } from 'react';
-import { 
-  Plus, 
-  FileText, 
-  Users, 
-  CheckCircle2, 
-  Clock, 
-  TrendingUp, 
-  Edit3, 
-  Eye, 
-  Share2, 
-  Copy, 
-  Trash2, 
+import React, { useState, useEffect } from 'react';
+import {
+  Plus,
+  FileText,
+  Users,
+  CheckCircle2,
+  TrendingUp,
+  Edit3,
+  Eye,
+  Share2,
+  Copy,
+  Trash2,
   TableProperties,
   Search,
   Sparkles,
   ShieldCheck,
   Shield,
-  ArrowRight,
-  CreditCard
+  CreditCard,
+  Lock,
 } from 'lucide-react';
 import { Form, FormSubmission, AppUser, RoleDefinition } from '../types';
 import { FormPreviewModal } from './FormPreviewModal';
@@ -31,6 +30,7 @@ interface AdminDashboardProps {
   roles: RoleDefinition[];
   userPermissions: string[];
   activePlanName?: string;
+  initialSubtab?: 'forms' | 'users' | 'templates';
   onEditForm: (formId: string) => void;
   onViewSubmissions: (formId: string) => void;
   onNewForm: () => void;
@@ -50,6 +50,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   roles = [],
   userPermissions = [],
   activePlanName = 'Professional',
+  initialSubtab = 'forms',
   onEditForm,
   onViewSubmissions,
   onNewForm,
@@ -60,25 +61,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenRolesTab,
   onOpenSubscriptionTab,
 }) => {
-  const [activeTab, setActiveTab] = useState<'forms' | 'users' | 'templates'>('forms');
+  const canCreate = (userPermissions || []).includes('forms.create');
+  const canEdit = (userPermissions || []).includes('forms.edit');
+  const canDelete = (userPermissions || []).includes('forms.delete');
+  const canViewSubmissions = (userPermissions || []).includes('submissions.view');
+  const canManageRolesOrUsers =
+    (userPermissions || []).includes('roles.manage') ||
+    (userPermissions || []).includes('users.manage');
+  const canViewTemplates = (userPermissions || []).includes('templates.view') || canCreate;
+  const canManageBilling = (userPermissions || []).includes('billing.manage');
+
+  const isBasicRespondentOnly =
+    !canCreate && !canEdit && !canDelete && !canViewSubmissions && !canManageRolesOrUsers;
+
+  const [activeTab, setActiveTab] = useState<'forms' | 'users' | 'templates'>(initialSubtab);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft' | 'archived'>('all');
+
+  useEffect(() => {
+    setActiveTab(initialSubtab);
+  }, [initialSubtab]);
+
+  // Keep active subtab valid when switching roles
+  useEffect(() => {
+    if (activeTab === 'users' && !canManageRolesOrUsers) {
+      setActiveTab('forms');
+    }
+    if (activeTab === 'templates' && !canViewTemplates) {
+      setActiveTab('forms');
+    }
+  }, [activeTab, canManageRolesOrUsers, canViewTemplates]);
 
   // Preview & Share Modals
   const [previewingForm, setPreviewingForm] = useState<Form | null>(null);
   const [sharingForm, setSharingForm] = useState<Form | null>(null);
 
-  const canCreate = (userPermissions || []).includes('forms.create');
-  const canEdit = (userPermissions || []).includes('forms.edit');
-  const canDelete = (userPermissions || []).includes('forms.delete');
-  const canViewSubmissions = (userPermissions || []).includes('submissions.view');
-  const canManageRoles = (userPermissions || []).includes('roles.manage');
+  const visibleForms = isBasicRespondentOnly
+    ? forms.filter((f) => f.status === 'active')
+    : forms;
 
   const totalSubmissions = submissions.length;
   const activeFormsCount = forms.filter((f) => f.status === 'active').length;
 
-  const filteredForms = forms.filter((f) => {
-    if (statusFilter !== 'all' && f.status !== statusFilter) return false;
+  const filteredForms = visibleForms.filter((f) => {
+    if (!isBasicRespondentOnly && statusFilter !== 'all' && f.status !== statusFilter) return false;
     if (!searchQuery) return true;
     return (
       f.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -88,49 +114,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Executive Header Banner - Flat solid corporate style without gradients */}
-      <div className="bg-slate-900 text-white rounded-xl p-6 sm:p-7 border border-slate-800">
+      {/* Executive Header Banner - Vibrant Blue, White, Green & Red */}
+      <div className="bg-blue-700 text-white rounded-xl p-6 sm:p-7 border-2 border-blue-800">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-slate-300" />
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-blue-800 border border-blue-500 text-xs text-white font-bold">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
               <span>Plataforma Corporativa de Formularios y Respuestas</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              Panel de Administración y Control
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              {isBasicRespondentOnly
+                ? 'Portal de Formularios Disponibles'
+                : 'Panel de Administración y Control'}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-              Bienvenido, <strong className="text-slate-200">{currentUser.name}</strong> ({currentUser.department}). Administra formularios dinámicos, supervisa respuestas en tiempo real, exporta automáticamente a Excel (.xlsx) y PDF, y gestiona la seguridad del equipo.
+            <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
+              Bienvenido, <strong className="text-white">{currentUser.name}</strong> ({currentUser.department}).{' '}
+              {isBasicRespondentOnly
+                ? 'Tienes acceso restringido exclusivamente a visualizar y responder formularios activos asignados a tu rol.'
+                : 'Administra formularios dinámicos, supervisa respuestas en tiempo real, exporta automáticamente a Excel (.xlsx) y PDF, y gestiona la seguridad del equipo.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {canCreate && (
               <button
                 onClick={onNewForm}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-900 hover:bg-slate-100 rounded-md text-xs font-semibold transition-colors border border-white"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 text-white hover:bg-emerald-500 rounded-md text-xs font-bold transition-colors border border-emerald-400"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Nuevo Formulario</span>
               </button>
             )}
 
-            {canManageRoles && (
+            {canManageRolesOrUsers && (
               <button
                 onClick={onOpenRolesTab}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-md text-xs font-semibold transition-colors border border-slate-700"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-red-600 text-white hover:bg-red-500 rounded-md text-xs font-bold transition-colors border border-red-400"
               >
-                <Shield className="w-3.5 h-3.5 text-slate-300" />
-                <span>Gestionar Roles</span>
+                <Shield className="w-3.5 h-3.5 text-white" />
+                <span>Roles y Bloqueos</span>
               </button>
             )}
 
-            {onOpenSubscriptionTab && (
+            {canManageBilling && onOpenSubscriptionTab && (
               <button
                 onClick={onOpenSubscriptionTab}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-md text-xs font-semibold transition-colors border border-slate-700"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-blue-800 hover:bg-blue-50 rounded-md text-xs font-bold transition-colors border border-white"
               >
-                <CreditCard className="w-3.5 h-3.5 text-slate-300" />
+                <CreditCard className="w-3.5 h-3.5 text-blue-700" />
                 <span>Plan: {activePlanName}</span>
               </button>
             )}
@@ -138,114 +169,118 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </div>
 
-      {/* KPI Metrics - Clean single border card design */}
+      {/* KPI Metrics - Clean single border card design with vibrant top accents */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-blue-200 border-t-4 border-t-blue-600">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Formularios Creados
+            <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">
+              {isBasicRespondentOnly ? 'Formularios Activos' : 'Formularios Creados'}
             </span>
-            <div className="w-7 h-7 rounded bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200">
+            <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
               <FileText className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
-            {forms.length}
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            {visibleForms.length}
           </div>
-          <span className="text-xs text-slate-500 mt-1 block">
+          <span className="text-xs text-blue-700 font-semibold mt-1 block">
             {activeFormsCount} activos en línea
           </span>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-emerald-200 border-t-4 border-t-emerald-600">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
               Respuestas Recibidas
             </span>
-            <div className="w-7 h-7 rounded bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200">
+            <div className="w-7 h-7 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
-            {totalSubmissions}
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            {canViewSubmissions ? totalSubmissions : '—'}
           </div>
           <span className="text-xs text-emerald-700 font-semibold mt-1 block">
-            +14% vs. mes anterior
+            {canViewSubmissions ? '+14% vs. mes anterior' : 'Acceso restringido por rol'}
           </span>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-blue-200 border-t-4 border-t-blue-500">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Tasa de Finalización
+            <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">
+              Permisos Asignados
             </span>
-            <div className="w-7 h-7 rounded bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200">
+            <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
-            87.4%
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            {userPermissions.length}
           </div>
-          <span className="text-xs text-slate-500 mt-1 block">
-            Promedio de conversión
+          <span className="text-xs text-slate-600 mt-1 block">
+            Capacidades habilitadas
           </span>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-red-200 border-t-4 border-t-red-600">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span className="text-xs font-bold text-red-800 uppercase tracking-wider">
               Miembros & Roles
             </span>
-            <div className="w-7 h-7 rounded bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200">
+            <div className="w-7 h-7 rounded bg-red-50 text-red-600 flex items-center justify-center border border-red-200">
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
-            {users.length}
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            {canManageRolesOrUsers ? users.length : '1'}
           </div>
-          <span className="text-xs text-slate-500 mt-1 block">
-            {roles.length} roles configurados
+          <span className="text-xs text-red-700 font-semibold mt-1 block">
+            {canManageRolesOrUsers ? `${roles.length} roles configurados` : 'Solo perfil propio'}
           </span>
         </div>
       </div>
 
-      {/* Navigation Subtabs */}
-      <div className="flex border-b border-slate-200 bg-white rounded-t-xl px-4 pt-1">
+      {/* Navigation Subtabs (Strictly filtered by role permissions) */}
+      <div className="flex border-b border-blue-200 bg-white rounded-t-xl px-4 pt-1 overflow-x-auto">
         <button
           onClick={() => setActiveTab('forms')}
-          className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
+          className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'forms'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-blue-600 text-blue-700'
+              : 'border-transparent text-slate-500 hover:text-blue-700'
           }`}
         >
           <FileText className="w-4 h-4" />
-          Formularios ({forms.length})
+          Formularios ({visibleForms.length})
         </button>
 
-        <button
-          onClick={() => setActiveTab('users')}
-          className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
-            activeTab === 'users'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          Equipo y Roles ({users.length})
-        </button>
+        {canManageRolesOrUsers && (
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'users'
+                ? 'border-red-600 text-red-700'
+                : 'border-transparent text-slate-500 hover:text-red-700'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Equipo y Roles ({users.length})
+          </button>
+        )}
 
-        <button
-          onClick={() => setActiveTab('templates')}
-          className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
-            activeTab === 'templates'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Sparkles className="w-4 h-4 text-slate-500" />
-          Plantillas Predefinidas
-        </button>
+        {canViewTemplates && (
+          <button
+            onClick={() => setActiveTab('templates')}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'templates'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-emerald-700'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            Plantillas Predefinidas
+          </button>
+        )}
       </div>
 
       {/* Tab: Forms List */}
@@ -254,37 +289,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Controls Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-blue-500 absolute left-3 top-2.5" />
               <input
                 type="text"
                 placeholder="Buscar formularios por título o descripción..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
               />
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-              <div className="flex items-center gap-1 bg-white p-1 rounded-md border border-slate-200">
-                {(['all', 'active', 'draft', 'archived'] as const).map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors capitalize ${
-                      statusFilter === st
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {st === 'all' ? 'Todos' : st === 'active' ? 'Activos' : st === 'draft' ? 'Borrador' : 'Archivado'}
-                  </button>
-                ))}
-              </div>
+              {!isBasicRespondentOnly && (
+                <div className="flex items-center gap-1 bg-white p-1 rounded-md border border-blue-200">
+                  {(['all', 'active', 'draft', 'archived'] as const).map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => setStatusFilter(st)}
+                      className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors capitalize ${
+                        statusFilter === st
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-600 hover:bg-blue-50'
+                      }`}
+                    >
+                      {st === 'all' ? 'Todos' : st === 'active' ? 'Activos' : st === 'draft' ? 'Borrador' : 'Archivado'}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {canCreate && (
                 <button
                   onClick={onNewForm}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-xs font-semibold transition-colors border border-slate-900"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors border border-emerald-700"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Crear Formulario</span>
@@ -294,15 +331,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           {/* Forms Table */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="bg-white rounded-xl border border-blue-200 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold uppercase tracking-wider">
                   <tr>
                     <th className="py-3 px-5">Título del Formulario</th>
                     <th className="py-3 px-4">Estado</th>
                     <th className="py-3 px-4">Campos</th>
-                    <th className="py-3 px-4">Envíos</th>
+                    {canViewSubmissions && <th className="py-3 px-4">Envíos</th>}
                     <th className="py-3 px-4">Creador</th>
                     <th className="py-3 px-4">Última Actualización</th>
                     <th className="py-3 px-5 text-right">Acciones</th>
@@ -313,12 +350,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     const formSubCount = submissions.filter((s) => s.formId === form.id).length;
 
                     return (
-                      <tr key={form.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={form.id} className="hover:bg-blue-50/40 transition-colors">
                         <td className="py-3.5 px-5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-slate-900 text-xs">{form.title}</span>
                             {form.subscriptionConfig?.enabled && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-900 text-white text-[10px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[10px] font-bold">
                                 <CreditCard className="w-2.5 h-2.5" />
                                 ${form.subscriptionConfig.priceUsd} USD
                               </span>
@@ -333,10 +370,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <span
                             className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${
                               form.status === 'active'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                                 : form.status === 'draft'
-                                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                                ? 'bg-blue-50 text-blue-700 border-blue-300'
+                                : 'bg-red-50 text-red-700 border-red-300'
                             }`}
                           >
                             {form.status.toUpperCase()}
@@ -347,25 +384,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {form.fields.length} campos
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          {canViewSubmissions ? (
+                        {canViewSubmissions && (
+                          <td className="py-3.5 px-4">
                             <button
                               onClick={() => onViewSubmissions(form.id)}
-                              className="inline-flex items-center gap-1 font-semibold text-slate-900 hover:text-blue-600 hover:underline"
+                              className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900 hover:underline"
                             >
                               <TableProperties className="w-3.5 h-3.5" />
                               <span>{formSubCount} respuestas</span>
                             </button>
-                          ) : (
-                            <span className="text-slate-400">{formSubCount} respuestas</span>
-                          )}
-                        </td>
+                          </td>
+                        )}
 
                         <td className="py-3.5 px-4 text-slate-600 font-medium">
                           {form.creatorName}
                         </td>
 
-                        <td className="py-3.5 px-4 text-slate-400">
+                        <td className="py-3.5 px-4 text-slate-500">
                           {new Date(form.updatedAt).toLocaleDateString('es-ES', {
                             day: '2-digit',
                             month: 'short',
@@ -377,34 +412,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => setPreviewingForm(form)}
-                              className="p-1.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                              title="Probar Formulario (Vista Previa)"
+                              className={`px-2 py-1 rounded text-xs font-bold transition-colors inline-flex items-center gap-1 ${
+                                isBasicRespondentOnly
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                  : 'text-blue-600 hover:text-blue-800 hover:bg-blue-50'
+                              }`}
+                              title="Probar o Responder Formulario"
                             >
                               <Eye className="w-3.5 h-3.5" />
+                              {isBasicRespondentOnly && <span>Responder</span>}
                             </button>
 
                             {canEdit && (
                               <button
                                 onClick={() => onEditForm(form.id)}
-                                className="p-1.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                className="p-1.5 rounded text-blue-600 hover:text-blue-900 hover:bg-blue-50 transition-colors"
                                 title="Editar en Constructor"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
                             )}
 
-                            <button
-                              onClick={() => setSharingForm(form)}
-                              className="p-1.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                              title="Compartir enlace o código de inserción"
-                            >
-                              <Share2 className="w-3.5 h-3.5" />
-                            </button>
+                            {!isBasicRespondentOnly && (
+                              <button
+                                onClick={() => setSharingForm(form)}
+                                className="p-1.5 rounded text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                                title="Compartir enlace o código de inserción"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
 
-                            {canEdit && (
+                            {canCreate && (
                               <button
                                 onClick={() => onDuplicateForm(form)}
-                                className="p-1.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                className="p-1.5 rounded text-slate-600 hover:text-blue-800 hover:bg-blue-50 transition-colors"
                                 title="Duplicar / Clonar"
                               >
                                 <Copy className="w-3.5 h-3.5" />
@@ -414,7 +456,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {canDelete && (
                               <button
                                 onClick={() => onDeleteForm(form.id)}
-                                className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                                className="p-1.5 rounded text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
                                 title="Eliminar Formulario"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -432,28 +474,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab: Users and Roles Overview */}
-      {activeTab === 'users' && (
+      {/* Tab: Users and Roles Overview (Restricted to users.manage / roles.manage) */}
+      {activeTab === 'users' && canManageRolesOrUsers && (
         <div className="space-y-4">
-          <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-xl border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
-                Estructura de Roles y Accesos
+              <h3 className="font-bold text-blue-900 text-sm">
+                Estructura de Roles, Accesos y Bloqueos
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Los perfiles determinan qué acciones puede realizar cada usuario sobre los formularios, respuestas y esquemas.
+              <p className="text-xs text-slate-600 mt-0.5">
+                Los perfiles determinan exactamente qué CRUDs y acciones puede ejecutar cada usuario.
               </p>
             </div>
 
-            {canManageRoles && (
-              <button
-                onClick={onOpenRolesTab}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 text-white rounded-md text-xs font-semibold hover:bg-slate-800 transition-colors"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Abrir Administración de Roles</span>
-              </button>
-            )}
+            <button
+              onClick={onOpenRolesTab}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 text-white rounded-md text-xs font-bold hover:bg-red-700 transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Administrar Roles y Bloqueos</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -461,24 +501,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               const uRole = roles.find((r) => r.id === user.role) || {
                 name: user.role,
                 description: '',
-                badgeBg: 'bg-slate-100',
-                badgeText: 'text-slate-800',
-                badgeBorder: 'border-slate-200',
+                badgeBg: 'bg-blue-50',
+                badgeText: 'text-blue-800',
+                badgeBorder: 'border-blue-200',
                 permissions: [],
               };
+              const isBlocked = user.status !== 'active';
+
               return (
                 <div
                   key={user.id}
-                  className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col justify-between"
+                  className={`bg-white p-4 rounded-xl border flex flex-col justify-between ${
+                    isBlocked ? 'border-red-300 bg-red-50/20' : 'border-blue-200'
+                  }`}
                 >
                   <div className="flex items-start gap-3">
                     <img
                       src={user.avatar}
                       alt={user.name}
-                      className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                      className="w-10 h-10 rounded-full object-cover border border-blue-200"
                     />
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-bold text-slate-900 text-xs truncate">{user.name}</h4>
+                      <div className="flex items-center gap-1.5">
+                        <h4 className="font-bold text-slate-900 text-xs truncate">{user.name}</h4>
+                        {isBlocked && <Lock className="w-3 h-3 text-red-600 shrink-0" />}
+                      </div>
                       <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">{user.department}</p>
                     </div>
@@ -490,7 +537,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         Rol Asignado
                       </span>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${uRole.badgeBg} ${uRole.badgeText} ${uRole.badgeBorder}`}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${uRole.badgeBg} ${uRole.badgeText} ${uRole.badgeBorder}`}
                       >
                         {uRole.name}
                       </span>
@@ -506,12 +553,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab: Templates Gallery */}
-      {activeTab === 'templates' && (
+      {/* Tab: Templates Gallery (Restricted to templates.view / forms.create) */}
+      {activeTab === 'templates' && canViewTemplates && (
         <div className="space-y-4">
           <div>
-            <h3 className="font-bold text-slate-900 text-sm">Plantillas Preconstruidas</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="font-bold text-blue-900 text-sm">Plantillas Preconstruidas</h3>
+            <p className="text-xs text-slate-600 mt-0.5">
               Selecciona una plantilla lista para implementar con esquemas normalizados.
             </p>
           </div>
@@ -557,23 +604,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ].map((tpl) => (
               <div
                 key={tpl.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between hover:border-slate-300 transition-colors"
+                className="bg-white rounded-xl border border-blue-200 border-t-4 border-t-emerald-600 p-5 flex flex-col justify-between hover:border-blue-400 transition-colors"
               >
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block mb-1">
                     {tpl.fieldsCount} Campos incluidos
                   </span>
                   <h4 className="font-bold text-slate-900 text-sm mb-1.5">{tpl.title}</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed">{tpl.desc}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{tpl.desc}</p>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end">
-                  <button
-                    onClick={() => onSelectTemplate(tpl.id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-xs font-semibold transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Usar Plantilla
-                  </button>
+                  {canCreate ? (
+                    <button
+                      onClick={() => onSelectTemplate(tpl.id)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Usar Plantilla
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Solo lectura (requiere forms.create)
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Lock, CalendarOff, Clock, ShieldCheck, ArrowRight, AlertTriangle } from 'lucide-react';
 import {
   Form,
   FormSubmission,
@@ -19,7 +20,9 @@ import {
   INITIAL_PAYMENT_METHODS,
   INITIAL_INVOICES,
   SUBSCRIPTION_PLANS,
+  ALL_PERMISSIONS,
 } from './mockData';
+import { getEffectivePermissions, evaluateUserLockStatus } from './utils/accessControl';
 import { Navbar } from './components/Navbar';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FormBuilder } from './components/FormBuilder/FormBuilder';
@@ -28,8 +31,10 @@ import { LaravelMySQLView } from './components/LaravelMySQLView';
 import { RolesPermissionsManager } from './components/RolesPermissionsManager';
 import { SubscriptionManager } from './components/SubscriptionManager';
 
+type AppTab = 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription';
+
 export default function App() {
-  // Local storage persistence with safe fallback
+  // Local storage persistence with safe fallback & migration
   const [forms, setForms] = useState<Form[]>(() => {
     try {
       const saved = localStorage.getItem('formcraft_forms');
@@ -53,12 +58,39 @@ export default function App() {
       const saved = localStorage.getItem('formcraft_roles');
       if (saved) {
         const parsed: RoleDefinition[] = JSON.parse(saved);
-        // Ensure system owner & admin roles always get billing.manage if upgraded from older cache
-        return parsed.map((r) =>
-          (r.id === 'owner' || r.id === 'admin') && !r.permissions.includes('billing.manage')
-            ? { ...r, permissions: [...r.permissions, 'billing.manage'] }
-            : r
-        );
+        const allPermKeys = ALL_PERMISSIONS.map((p) => p.key);
+        return parsed.map((r) => {
+          if (r.id === 'owner') {
+            return {
+              ...r,
+              name: r.name.includes('Superadmin') ? r.name : 'Superadmin (Propietario)',
+              badgeBg: 'bg-red-50',
+              badgeText: 'text-red-700',
+              badgeBorder: 'border-red-300',
+              permissions: allPermKeys,
+            };
+          }
+          if (r.id === 'admin') {
+            const nextPerms = Array.from(new Set([...r.permissions, 'billing.manage', 'templates.view']));
+            return {
+              ...r,
+              badgeBg: 'bg-blue-50',
+              badgeText: 'text-blue-700',
+              badgeBorder: 'border-blue-300',
+              permissions: nextPerms,
+            };
+          }
+          if (r.id === 'creator' && !r.permissions.includes('templates.view')) {
+            return {
+              ...r,
+              badgeBg: 'bg-emerald-50',
+              badgeText: 'text-emerald-700',
+              badgeBorder: 'border-emerald-300',
+              permissions: [...r.permissions, 'templates.view'],
+            };
+          }
+          return r;
+        });
       }
       return INITIAL_ROLES;
     } catch {
@@ -69,7 +101,18 @@ export default function App() {
   const [users, setUsers] = useState<AppUser[]>(() => {
     try {
       const saved = localStorage.getItem('formcraft_users');
-      return saved ? JSON.parse(saved) : INITIAL_USERS;
+      if (saved) {
+        const parsed: AppUser[] = JSON.parse(saved);
+        const normalized = parsed.map((u) => ({
+          ...u,
+          status: u.status || 'active',
+        }));
+        // Ensure sample expired user usr-6 exists for testing lockouts
+        const hasUsr6 = normalized.some((u) => u.id === 'usr-6');
+        const sampleExpired = INITIAL_USERS.find((u) => u.id === 'usr-6');
+        return !hasUsr6 && sampleExpired ? [...normalized, sampleExpired] : normalized;
+      }
+      return INITIAL_USERS;
     } catch {
       return INITIAL_USERS;
     }
@@ -102,40 +145,46 @@ export default function App() {
     }
   });
 
-  const [currentUser, setCurrentUser] = useState<AppUser>(() => {
-    return users[0] || INITIAL_USERS[0];
+  const [selectedUserId, setSelectedUserId] = useState<string>(() => {
+    return INITIAL_USERS[0].id;
   });
 
-  const [currentTab, setCurrentTab] = useState<
-    'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription'
-  >('admin');
+  const activeUser = useMemo<AppUser>(() => {
+    return users.find((u) => u.id === selectedUserId) || users[0] || INITIAL_USERS[0];
+  }, [users, selectedUserId]);
 
+  const [currentTab, setCurrentTab] = useState<AppTab>('admin');
   const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || 'form-1');
+  const [accessBanner, setAccessBanner] = useState<string | null>(null);
 
-  // Compute active user permissions
-  const userPermissions = useMemo<string[]>(() => {
-    const userRole = (roles || []).find((r) => r.id === currentUser?.role);
-    if (userRole) {
-      return userRole.permissions;
+  // Strict effective permissions and lock status
+  const userPermissions = useMemo<string[]>(
+    () => getEffectivePermissions(activeUser, roles),
+    [activeUser, roles]
+  );
+
+  const userLockStatus = useMemo(
+    () => evaluateUserLockStatus(activeUser, subscription),
+    [activeUser, subscription]
+  );
+
+  const canAccessTab = (tab: AppTab, perms: string[]): boolean => {
+    if (tab === 'admin') return perms.includes('forms.view');
+    if (tab === 'builder') return perms.includes('forms.edit') || perms.includes('forms.create');
+    if (tab === 'submissions') return perms.includes('submissions.view');
+    if (tab === 'templates') return perms.includes('templates.view') || perms.includes('forms.create');
+    if (tab === 'roles') return perms.includes('roles.manage') || perms.includes('users.manage');
+    if (tab === 'laravel') return perms.includes('database.view');
+    if (tab === 'subscription') return perms.includes('billing.manage');
+    return false;
+  };
+
+  // Redirect automatically to allowed screen if currentUser changes or permissions shrink
+  useEffect(() => {
+    if (!canAccessTab(currentTab, userPermissions)) {
+      setCurrentTab('admin');
     }
-    if (currentUser?.role === 'owner') {
-      return [
-        'forms.view',
-        'forms.create',
-        'forms.edit',
-        'forms.delete',
-        'submissions.view',
-        'submissions.export_excel',
-        'submissions.export_pdf',
-        'submissions.change_status',
-        'users.manage',
-        'roles.manage',
-        'billing.manage',
-        'database.view',
-      ];
-    }
-    return ['forms.view', 'submissions.view'];
-  }, [roles, currentUser]);
+  }, [activeUser.id, userPermissions, currentTab]);
 
   useEffect(() => {
     try {
@@ -197,16 +246,15 @@ export default function App() {
   const activePlan =
     SUBSCRIPTION_PLANS.find((p) => p.id === subscription.planId) || SUBSCRIPTION_PLANS[0];
 
-  // Handle switching tabs with permission guard
-  const handleSelectTab = (
-    tab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription'
-  ) => {
-    if (tab === 'builder' && !userPermissions.includes('forms.edit') && !userPermissions.includes('forms.create')) {
-      alert('Tu rol actual no tiene permisos para editar la estructura del formulario.');
+  // Handle switching tabs with strict permission & lock guard
+  const handleSelectTab = (tab: AppTab) => {
+    setAccessBanner(null);
+    if (userLockStatus.isLocked) {
+      setAccessBanner(userLockStatus.detail);
       return;
     }
-    if (tab === 'roles' && !userPermissions.includes('roles.manage')) {
-      alert('Tu rol actual no tiene permisos para administrar roles.');
+    if (!canAccessTab(tab, userPermissions)) {
+      setAccessBanner('Acceso denegado: tu rol actual no tiene asignado este módulo.');
       return;
     }
     setCurrentTab(tab);
@@ -214,8 +262,8 @@ export default function App() {
 
   // Create new blank form
   const handleCreateNewForm = () => {
-    if (!userPermissions.includes('forms.create')) {
-      alert('Tu rol actual no tiene permisos para crear nuevos formularios.');
+    if (userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
+      setAccessBanner('Tu rol actual no tiene permiso para crear formularios.');
       return;
     }
     const newId = `form-${Date.now()}`;
@@ -226,11 +274,11 @@ export default function App() {
       status: 'draft',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      creatorId: currentUser.id,
-      creatorName: currentUser.name,
+      creatorId: activeUser.id,
+      creatorName: activeUser.name,
       submissionCount: 0,
       theme: {
-        primaryColor: '#0f172a',
+        primaryColor: '#2563eb',
         backgroundColor: '#f8fafc',
         cardColor: '#ffffff',
         textColor: '#0f172a',
@@ -275,6 +323,7 @@ export default function App() {
 
   // Handle saving form from builder
   const handleSaveForm = (updatedForm: Form) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('forms.edit')) return;
     setForms((prev) =>
       prev.map((f) => (f.id === updatedForm.id ? updatedForm : f))
     );
@@ -282,6 +331,7 @@ export default function App() {
 
   // Handle duplicating a form
   const handleDuplicateForm = (formToClone: Form) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('forms.create')) return;
     const clonedId = `form-${Date.now()}`;
     const clonedForm: Form = {
       ...formToClone,
@@ -291,8 +341,8 @@ export default function App() {
       submissionCount: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      creatorId: currentUser.id,
-      creatorName: currentUser.name,
+      creatorId: activeUser.id,
+      creatorName: activeUser.name,
     };
     setForms([clonedForm, ...forms]);
     setActiveFormId(clonedId);
@@ -300,8 +350,9 @@ export default function App() {
 
   // Handle deleting a form
   const handleDeleteForm = (formId: string) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('forms.delete')) return;
     if (forms.length <= 1) {
-      alert('Debe existir al menos un formulario en el sistema.');
+      setAccessBanner('Debe existir al menos un formulario en el sistema.');
       return;
     }
     if (confirm('¿Estás seguro de que deseas eliminar este formulario y sus respuestas asociadas?')) {
@@ -316,27 +367,27 @@ export default function App() {
 
   // Handle creating form from template
   const handleSelectTemplate = (templateType: string) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
+      setAccessBanner('Tu rol actual requiere permiso forms.create para usar plantillas.');
+      return;
+    }
     let title = 'Formulario desde Plantilla';
     let desc = 'Formulario generado automáticamente a partir de plantilla.';
-    let primaryColor = '#0f172a';
-    let sampleFields = activeForm.fields;
+    const primaryColor = '#2563eb';
+    const sampleFields = activeForm.fields;
 
     if (templateType.includes('customer-feedback')) {
       title = 'Encuesta de Satisfacción de Clientes (NPS)';
       desc = 'Mide el nivel de recomendación, satisfacción de soporte y comentarios.';
-      primaryColor = '#0f172a';
     } else if (templateType.includes('job-application')) {
       title = 'Postulación de Empleo con CV y Firma';
       desc = 'Recepción de datos de contacto, años de experiencia, CV en PDF y firma digital.';
-      primaryColor = '#0f172a';
     } else if (templateType.includes('event-registration')) {
       title = 'Registro a Conferencia de Tecnología';
       desc = 'Inscripción a talleres especializados y confirmación de asistencia.';
-      primaryColor = '#0f172a';
     } else if (templateType.includes('technical-support')) {
       title = 'Solicitud de Soporte Técnico y Reporte de Fallas';
       desc = 'Levantamiento de tickets con asignación de severidad.';
-      primaryColor = '#0f172a';
     }
 
     const newId = `form-${Date.now()}`;
@@ -347,8 +398,8 @@ export default function App() {
       status: 'active',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      creatorId: currentUser.id,
-      creatorName: currentUser.name,
+      creatorId: activeUser.id,
+      creatorName: activeUser.name,
       submissionCount: 0,
       theme: {
         primaryColor,
@@ -371,6 +422,7 @@ export default function App() {
 
   // Handle new submission from preview simulator
   const handleNewSubmission = (submission: FormSubmission) => {
+    if (userLockStatus.isLocked) return;
     setSubmissions([submission, ...submissions]);
     setForms((prev) =>
       prev.map((f) =>
@@ -386,13 +438,15 @@ export default function App() {
     submissionId: string,
     status: FormSubmission['status']
   ) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('submissions.change_status')) return;
     setSubmissions((prev) =>
       prev.map((s) => (s.id === submissionId ? { ...s, status } : s))
     );
   };
 
-  // Role CRUD handlers
+  // Role CRUD handlers (protected)
   const handleSaveRole = (updatedRole: RoleDefinition) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('roles.manage')) return;
     setRoles((prev) => {
       const exists = prev.some((r) => r.id === updatedRole.id);
       if (exists) {
@@ -403,11 +457,18 @@ export default function App() {
   };
 
   const handleDeleteRole = (roleId: string) => {
+    if (userLockStatus.isLocked || !userPermissions.includes('roles.manage')) return;
     setRoles((prev) => prev.filter((r) => r.id !== roleId));
   };
 
-  // User CRUD handlers
+  // User CRUD handlers (protected)
   const handleSaveUser = (updatedUser: AppUser) => {
+    if (
+      userLockStatus.isLocked ||
+      (!userPermissions.includes('users.manage') && !userPermissions.includes('roles.manage'))
+    ) {
+      return;
+    }
     setUsers((prev) => {
       const exists = prev.some((u) => u.id === updatedUser.id);
       if (exists) {
@@ -415,31 +476,34 @@ export default function App() {
       }
       return [...prev, updatedUser];
     });
-    if (currentUser.id === updatedUser.id) {
-      setCurrentUser(updatedUser);
-    }
   };
 
   const handleDeleteUser = (userId: string) => {
+    if (
+      userLockStatus.isLocked ||
+      (!userPermissions.includes('users.manage') && !userPermissions.includes('roles.manage'))
+    ) {
+      return;
+    }
     if (users.length <= 1) {
-      alert('Debe existir al menos un usuario en la plataforma.');
+      setAccessBanner('Debe existir al menos un usuario en la plataforma.');
       return;
     }
     setUsers((prev) => prev.filter((u) => u.id !== userId));
-    if (currentUser.id === userId) {
+    if (activeUser.id === userId) {
       const remaining = users.filter((u) => u.id !== userId);
-      setCurrentUser(remaining[0]);
+      setSelectedUserId(remaining[0].id);
     }
   };
 
-  // Subscription & US Payment Handlers
+  // Subscription & Payment Handlers (Card, QR, Bank Deposit)
   const handleChangeSubscription = (
     nextPlan: SubscriptionPlan,
     cycle: BillingCycle,
     paymentMethod: SavedPaymentMethod,
     saveMethodToVault: boolean
   ) => {
-    if (!userPermissions.includes('billing.manage')) return;
+    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
 
     const now = new Date();
     const nextEnd = new Date(now);
@@ -481,14 +545,14 @@ export default function App() {
         paymentMethodSummary: paymentMethod.label,
         paymentType: paymentMethod.type,
         status: 'paid',
-        billingEmail: currentUser.email,
+        billingEmail: activeUser.email,
       };
       setInvoices((prev) => [newInvoice, ...prev]);
     }
   };
 
   const handleToggleAutoRenew = () => {
-    if (!userPermissions.includes('billing.manage')) return;
+    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
     setSubscription((prev) => ({
       ...prev,
       autoRenew: !prev.autoRenew,
@@ -497,7 +561,7 @@ export default function App() {
   };
 
   const handleCancelSubscription = () => {
-    if (!userPermissions.includes('billing.manage')) return;
+    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
     setSubscription((prev) => ({
       ...prev,
       autoRenew: false,
@@ -506,19 +570,19 @@ export default function App() {
   };
 
   const handleAddPaymentMethod = (method: SavedPaymentMethod) => {
-    if (!userPermissions.includes('billing.manage')) return;
+    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
     setPaymentMethods((prev) => [method, ...prev.map((m) => ({ ...m, isDefault: false }))]);
   };
 
   const handleSetDefaultPaymentMethod = (methodId: string) => {
-    if (!userPermissions.includes('billing.manage')) return;
+    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
     setPaymentMethods((prev) =>
       prev.map((m) => ({ ...m, isDefault: m.id === methodId }))
     );
   };
 
   const handleDeletePaymentMethod = (methodId: string) => {
-    if (!userPermissions.includes('billing.manage')) return;
+    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
     setPaymentMethods((prev) => {
       const filtered = prev.filter((m) => m.id !== methodId);
       if (filtered.length > 0 && !filtered.some((m) => m.isDefault)) {
@@ -528,129 +592,236 @@ export default function App() {
     });
   };
 
+  const superadminUser = users.find((u) => u.role === 'owner') || users[0];
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen bg-blue-50/30 text-slate-900 flex flex-col font-sans">
       {/* Navigation Bar with Role Switcher */}
       <Navbar
         currentTab={currentTab}
         onSelectTab={handleSelectTab}
-        currentUser={currentUser}
+        currentUser={activeUser}
         availableUsers={users}
         roles={roles}
-        onSwitchUser={setCurrentUser}
+        globalSubscription={subscription}
+        onSwitchUser={(u) => {
+          setAccessBanner(null);
+          setSelectedUserId(u.id);
+        }}
         onNewForm={handleCreateNewForm}
         userPermissions={userPermissions}
         activePlanName={activePlan.name}
       />
 
-      {/* Main Content Areas */}
-      <main className="flex-1">
-        {currentTab === 'admin' && (
-          <AdminDashboard
-            forms={forms}
-            submissions={submissions}
-            users={users}
-            currentUser={currentUser}
-            roles={roles}
-            userPermissions={userPermissions}
-            activePlanName={activePlan.name}
-            onEditForm={(formId) => {
-              setActiveFormId(formId);
-              setCurrentTab('builder');
-            }}
-            onViewSubmissions={(formId) => {
-              setActiveFormId(formId);
-              setCurrentTab('submissions');
-            }}
-            onNewForm={handleCreateNewForm}
-            onDuplicateForm={handleDuplicateForm}
-            onDeleteForm={handleDeleteForm}
-            onSelectTemplate={handleSelectTemplate}
-            onNewSubmission={handleNewSubmission}
-            onOpenRolesTab={() => setCurrentTab('roles')}
-            onOpenSubscriptionTab={() => setCurrentTab('subscription')}
-          />
-        )}
-
-        {currentTab === 'builder' && (
-          <FormBuilder
-            form={activeForm}
-            onSaveForm={handleSaveForm}
-            onBackToDashboard={() => setCurrentTab('admin')}
-            readOnly={!userPermissions.includes('forms.edit')}
-          />
-        )}
-
-        {currentTab === 'submissions' && (
-          <SubmissionsView
-            forms={forms}
-            submissions={submissions}
-            selectedFormId={activeFormId}
-            userPermissions={userPermissions}
-            onSelectFormId={setActiveFormId}
-            onUpdateSubmissionStatus={handleUpdateSubmissionStatus}
-          />
-        )}
-
-        {currentTab === 'templates' && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-            <AdminDashboard
-              forms={forms}
-              submissions={submissions}
-              users={users}
-              currentUser={currentUser}
-              roles={roles}
-              userPermissions={userPermissions}
-              activePlanName={activePlan.name}
-              onEditForm={(formId) => {
-                setActiveFormId(formId);
-                setCurrentTab('builder');
-              }}
-              onViewSubmissions={(formId) => {
-                setActiveFormId(formId);
-                setCurrentTab('submissions');
-              }}
-              onNewForm={handleCreateNewForm}
-              onDuplicateForm={handleDuplicateForm}
-              onDeleteForm={handleDeleteForm}
-              onSelectTemplate={handleSelectTemplate}
-              onNewSubmission={handleNewSubmission}
-              onOpenRolesTab={() => setCurrentTab('roles')}
-              onOpenSubscriptionTab={() => setCurrentTab('subscription')}
-            />
+      {/* Access Denial Banner */}
+      {accessBanner && !userLockStatus.isLocked && (
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4">
+          <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-red-50 border border-red-300 text-red-900 text-xs font-bold">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>{accessBanner}</span>
+            </div>
+            <button
+              onClick={() => setAccessBanner(null)}
+              className="text-red-700 hover:text-red-900 underline text-[11px]"
+            >
+              Cerrar
+            </button>
           </div>
-        )}
+        </div>
+      )}
 
-        {currentTab === 'laravel' && <LaravelMySQLView />}
+      {/* Main Content Areas or Lockout Screen */}
+      <main className="flex-1">
+        {userLockStatus.isLocked ? (
+          <div className="max-w-xl mx-auto px-4 py-16">
+            <div className="bg-white rounded-2xl border-2 border-red-500 overflow-hidden shadow-lg">
+              <div className="bg-red-600 text-white px-6 py-5 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/30 flex items-center justify-center shrink-0">
+                  {userLockStatus.reason === 'subscription_expired' ? (
+                    <CalendarOff className="w-6 h-6 text-white" />
+                  ) : userLockStatus.reason === 'temp_timeout' ? (
+                    <Clock className="w-6 h-6 text-white" />
+                  ) : (
+                    <Lock className="w-6 h-6 text-white" />
+                  )}
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-red-100">
+                    Acceso Restringido por Seguridad
+                  </span>
+                  <h2 className="text-lg font-extrabold">
+                    {userLockStatus.reason === 'subscription_expired'
+                      ? 'Suscripción Expirada'
+                      : userLockStatus.reason === 'temp_timeout'
+                      ? 'Cuenta en Bloqueo Temporal'
+                      : 'Usuario Bloqueado'}
+                  </h2>
+                </div>
+              </div>
 
-        {currentTab === 'roles' && (
-          <RolesPermissionsManager
-            roles={roles}
-            users={users}
-            currentUser={currentUser}
-            onSaveRole={handleSaveRole}
-            onDeleteRole={handleDeleteRole}
-            onSaveUser={handleSaveUser}
-            onDeleteUser={handleDeleteUser}
-          />
-        )}
+              <div className="p-6 space-y-5">
+                <div className="flex items-center gap-3 p-3.5 rounded-xl bg-blue-50 border border-blue-200">
+                  <img
+                    src={activeUser.avatar}
+                    alt={activeUser.name}
+                    className="w-11 h-11 rounded-full object-cover border-2 border-red-400"
+                  />
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{activeUser.name}</div>
+                    <div className="text-xs text-slate-600">
+                      {activeUser.email} • {activeUser.department}
+                    </div>
+                  </div>
+                </div>
 
-        {currentTab === 'subscription' && (
-          <SubscriptionManager
-            subscription={subscription}
-            paymentMethods={paymentMethods}
-            invoices={invoices}
-            currentUser={currentUser}
-            formsCount={forms.length}
-            usersCount={users.length}
-            canManageBilling={userPermissions.includes('billing.manage')}
-            onChangeSubscription={handleChangeSubscription}
-            onToggleAutoRenew={handleToggleAutoRenew}
-            onCancelSubscription={handleCancelSubscription}
-            onAddPaymentMethod={handleAddPaymentMethod}
-            onSetDefaultPaymentMethod={handleSetDefaultPaymentMethod}
-            onDeletePaymentMethod={handleDeletePaymentMethod}
-          />
+                <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 leading-relaxed font-medium">
+                  <strong className="block text-red-700 mb-1">Motivo del bloqueo:</strong>
+                  {userLockStatus.detail}
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Mientras tu cuenta permanezca bloqueada o con la suscripción vencida, todos los CRUDs de formularios, constructor, respuestas y facturación quedan deshabilitados. Solicita al <strong>Superadmin</strong> reactivar tu acceso o ampliar la fecha de suscripción.
+                </p>
+
+                {superadminUser && (
+                  <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+                    <button
+                      onClick={() => {
+                        setSelectedUserId(superadminUser.id);
+                        setCurrentTab('roles');
+                      }}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Entrar como Superadmin ({superadminUser.name.split(' ')[0]})</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {currentTab === 'admin' && (
+              <AdminDashboard
+                forms={forms}
+                submissions={submissions}
+                users={users}
+                currentUser={activeUser}
+                roles={roles}
+                userPermissions={userPermissions}
+                activePlanName={activePlan.name}
+                initialSubtab="forms"
+                onEditForm={(formId) => {
+                  if (!userPermissions.includes('forms.edit')) return;
+                  setActiveFormId(formId);
+                  setCurrentTab('builder');
+                }}
+                onViewSubmissions={(formId) => {
+                  if (!userPermissions.includes('submissions.view')) return;
+                  setActiveFormId(formId);
+                  setCurrentTab('submissions');
+                }}
+                onNewForm={handleCreateNewForm}
+                onDuplicateForm={handleDuplicateForm}
+                onDeleteForm={handleDeleteForm}
+                onSelectTemplate={handleSelectTemplate}
+                onNewSubmission={handleNewSubmission}
+                onOpenRolesTab={() => handleSelectTab('roles')}
+                onOpenSubscriptionTab={() => handleSelectTab('subscription')}
+              />
+            )}
+
+            {currentTab === 'builder' &&
+              (userPermissions.includes('forms.edit') || userPermissions.includes('forms.create')) && (
+                <FormBuilder
+                  form={activeForm}
+                  onSaveForm={handleSaveForm}
+                  onBackToDashboard={() => setCurrentTab('admin')}
+                  readOnly={!userPermissions.includes('forms.edit')}
+                />
+              )}
+
+            {currentTab === 'submissions' && userPermissions.includes('submissions.view') && (
+              <SubmissionsView
+                forms={forms}
+                submissions={submissions}
+                selectedFormId={activeFormId}
+                userPermissions={userPermissions}
+                onSelectFormId={setActiveFormId}
+                onUpdateSubmissionStatus={handleUpdateSubmissionStatus}
+              />
+            )}
+
+            {currentTab === 'templates' &&
+              (userPermissions.includes('templates.view') || userPermissions.includes('forms.create')) && (
+                <AdminDashboard
+                  forms={forms}
+                  submissions={submissions}
+                  users={users}
+                  currentUser={activeUser}
+                  roles={roles}
+                  userPermissions={userPermissions}
+                  activePlanName={activePlan.name}
+                  initialSubtab="templates"
+                  onEditForm={(formId) => {
+                    if (!userPermissions.includes('forms.edit')) return;
+                    setActiveFormId(formId);
+                    setCurrentTab('builder');
+                  }}
+                  onViewSubmissions={(formId) => {
+                    if (!userPermissions.includes('submissions.view')) return;
+                    setActiveFormId(formId);
+                    setCurrentTab('submissions');
+                  }}
+                  onNewForm={handleCreateNewForm}
+                  onDuplicateForm={handleDuplicateForm}
+                  onDeleteForm={handleDeleteForm}
+                  onSelectTemplate={handleSelectTemplate}
+                  onNewSubmission={handleNewSubmission}
+                  onOpenRolesTab={() => handleSelectTab('roles')}
+                  onOpenSubscriptionTab={() => handleSelectTab('subscription')}
+                />
+              )}
+
+            {currentTab === 'laravel' && userPermissions.includes('database.view') && (
+              <LaravelMySQLView />
+            )}
+
+            {currentTab === 'roles' &&
+              (userPermissions.includes('roles.manage') || userPermissions.includes('users.manage')) && (
+                <RolesPermissionsManager
+                  roles={roles}
+                  users={users}
+                  currentUser={activeUser}
+                  globalSubscription={subscription}
+                  onSaveRole={handleSaveRole}
+                  onDeleteRole={handleDeleteRole}
+                  onSaveUser={handleSaveUser}
+                  onDeleteUser={handleDeleteUser}
+                />
+              )}
+
+            {currentTab === 'subscription' && userPermissions.includes('billing.manage') && (
+              <SubscriptionManager
+                subscription={subscription}
+                paymentMethods={paymentMethods}
+                invoices={invoices}
+                currentUser={activeUser}
+                formsCount={forms.length}
+                usersCount={users.length}
+                canManageBilling={userPermissions.includes('billing.manage')}
+                onChangeSubscription={handleChangeSubscription}
+                onToggleAutoRenew={handleToggleAutoRenew}
+                onCancelSubscription={handleCancelSubscription}
+                onAddPaymentMethod={handleAddPaymentMethod}
+                onSetDefaultPaymentMethod={handleSetDefaultPaymentMethod}
+                onDeletePaymentMethod={handleDeletePaymentMethod}
+              />
+            )}
+          </>
         )}
       </main>
     </div>

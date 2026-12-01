@@ -151,6 +151,10 @@ export function getUSPaymentMethodLabel(type: USPaymentMethodType): string {
       return 'Tarjeta (Visa / MC / Amex / Discover)';
     case 'ach':
       return 'ACH Direct Debit (Banco USA)';
+    case 'qr_pay':
+      return 'Pago con Código QR (Zelle / FedNow / PayPal QR)';
+    case 'bank_transfer':
+      return 'Abono / Depósito a Cuenta Bancaria';
     case 'apple_pay':
       return 'Apple Pay';
     case 'google_pay':

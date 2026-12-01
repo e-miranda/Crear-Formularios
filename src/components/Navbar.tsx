@@ -1,18 +1,20 @@
 import React from 'react';
-import { 
-  FileText, 
-  LayoutDashboard, 
-  Layers, 
-  TableProperties, 
-  Database, 
-  Plus, 
-  UserCheck, 
+import {
+  FileText,
+  LayoutDashboard,
+  Layers,
+  TableProperties,
+  Database,
+  Plus,
+  UserCheck,
   ChevronDown,
   Sparkles,
   ShieldCheck,
-  CreditCard
+  CreditCard,
+  Lock,
 } from 'lucide-react';
-import { AppUser, RoleDefinition } from '../types';
+import { AppUser, RoleDefinition, SubscriptionState } from '../types';
+import { evaluateUserLockStatus } from '../utils/accessControl';
 
 interface NavbarProps {
   currentTab: 'admin' | 'builder' | 'submissions' | 'templates' | 'laravel' | 'roles' | 'subscription';
@@ -20,6 +22,7 @@ interface NavbarProps {
   currentUser: AppUser;
   availableUsers: AppUser[];
   roles: RoleDefinition[];
+  globalSubscription?: SubscriptionState;
   onSwitchUser: (user: AppUser) => void;
   onNewForm: () => void;
   userPermissions: string[];
@@ -32,6 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   availableUsers = [],
   roles = [],
+  globalSubscription,
   onSwitchUser,
   onNewForm,
   userPermissions = [],
@@ -43,152 +47,168 @@ export const Navbar: React.FC<NavbarProps> = ({
     id: currentUser?.role || 'user',
     name: currentUser?.role || 'Usuario',
     description: 'Rol de usuario',
-    badgeBg: 'bg-slate-100',
-    badgeText: 'text-slate-800',
-    badgeBorder: 'border-slate-300',
+    badgeBg: 'bg-emerald-50',
+    badgeText: 'text-emerald-800',
+    badgeBorder: 'border-emerald-300',
     permissions: [],
   };
 
+  const currentLock = evaluateUserLockStatus(currentUser, globalSubscription);
+
   const canCreateForm = (userPermissions || []).includes('forms.create');
-  const canEditForm = (userPermissions || []).includes('forms.edit');
+  const canEditForm = (userPermissions || []).includes('forms.edit') || canCreateForm;
   const canViewSubmissions = (userPermissions || []).includes('submissions.view');
-  const canManageRoles = (userPermissions || []).includes('roles.manage');
+  const canViewTemplates = (userPermissions || []).includes('templates.view') || canCreateForm;
+  const canManageRolesOrUsers =
+    (userPermissions || []).includes('roles.manage') ||
+    (userPermissions || []).includes('users.manage');
   const canViewDatabase = (userPermissions || []).includes('database.view');
   const canManageBilling = (userPermissions || []).includes('billing.manage');
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <header className="bg-white border-b-2 border-blue-600 sticky top-0 z-40 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
         {/* Brand */}
-        <div className="flex items-center gap-6">
-          <div 
-            onClick={() => onSelectTab('admin')} 
+        <div className="flex items-center gap-5">
+          <div
+            onClick={() => onSelectTab('admin')}
             className="flex items-center gap-3 cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-white border border-slate-800 transition-colors">
-              <Layers className="w-5 h-5 text-slate-100" />
+            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white border border-blue-700 transition-colors">
+              <Layers className="w-5 h-5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-900 text-base tracking-tight">FormCraft</span>
+                <span className="font-extrabold text-blue-900 text-base tracking-tight">FormCraft</span>
+                <span className="hidden sm:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white uppercase tracking-wider">
+                  Pro
+                </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium hidden sm:block">Plataforma Empresarial de Formularios</p>
+              <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
+                Plataforma Empresarial de Formularios
+              </p>
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1">
-            <button
-              onClick={() => onSelectTab('admin')}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                currentTab === 'admin'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              Formularios
-            </button>
-
-            {canEditForm && (
+          {/* Navigation Links (Strictly filtered by userPermissions & lock status) */}
+          {!currentLock.isLocked && (
+            <nav className="hidden md:flex items-center gap-1">
               <button
-                onClick={() => onSelectTab('builder')}
+                onClick={() => onSelectTab('admin')}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                  currentTab === 'builder'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  currentTab === 'admin'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-700 hover:text-blue-700 hover:bg-blue-50'
                 }`}
               >
-                <FileText className="w-3.5 h-3.5" />
-                Constructor
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                Formularios
               </button>
-            )}
 
-            {canViewSubmissions && (
-              <button
-                onClick={() => onSelectTab('submissions')}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                  currentTab === 'submissions'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <TableProperties className="w-3.5 h-3.5" />
-                Respuestas
-              </button>
-            )}
-
-            <button
-              onClick={() => onSelectTab('templates')}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                currentTab === 'templates'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-slate-500" />
-              Plantillas
-            </button>
-
-            {canManageRoles && (
-              <button
-                onClick={() => onSelectTab('roles')}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                  currentTab === 'roles'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-600" />
-                Roles y Permisos
-              </button>
-            )}
-
-            {canViewDatabase && (
-              <button
-                onClick={() => onSelectTab('laravel')}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                  currentTab === 'laravel'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Database className="w-3.5 h-3.5 text-slate-600" />
-                MySQL & Laravel 13
-              </button>
-            )}
-
-            <button
-              onClick={() => onSelectTab('subscription')}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
-                currentTab === 'subscription'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <CreditCard className={`w-3.5 h-3.5 ${currentTab === 'subscription' ? 'text-white' : 'text-slate-600'}`} />
-              <span>Suscripción</span>
-              {activePlanName && canManageBilling && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded font-bold border ${
-                    currentTab === 'subscription'
-                      ? 'bg-slate-800 text-slate-200 border-slate-700'
-                      : 'bg-slate-100 text-slate-700 border-slate-200'
+              {canEditForm && (
+                <button
+                  onClick={() => onSelectTab('builder')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                    currentTab === 'builder'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-700 hover:text-blue-700 hover:bg-blue-50'
                   }`}
                 >
-                  {activePlanName}
-                </span>
+                  <FileText className="w-3.5 h-3.5" />
+                  Constructor
+                </button>
               )}
-            </button>
-          </nav>
+
+              {canViewSubmissions && (
+                <button
+                  onClick={() => onSelectTab('submissions')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                    currentTab === 'submissions'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-700 hover:text-blue-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <TableProperties className="w-3.5 h-3.5" />
+                  Respuestas
+                </button>
+              )}
+
+              {canViewTemplates && (
+                <button
+                  onClick={() => onSelectTab('templates')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                    currentTab === 'templates'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-700 hover:text-blue-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Plantillas
+                </button>
+              )}
+
+              {canManageRolesOrUsers && (
+                <button
+                  onClick={() => onSelectTab('roles')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                    currentTab === 'roles'
+                      ? 'bg-red-600 text-white'
+                      : 'text-slate-700 hover:text-red-700 hover:bg-red-50'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Roles y Accesos
+                </button>
+              )}
+
+              {canViewDatabase && (
+                <button
+                  onClick={() => onSelectTab('laravel')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                    currentTab === 'laravel'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-700 hover:text-blue-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  MySQL & Laravel 13
+                </button>
+              )}
+
+              {canManageBilling && (
+                <button
+                  onClick={() => onSelectTab('subscription')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${
+                    currentTab === 'subscription'
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-slate-700 hover:text-emerald-700 hover:bg-emerald-50'
+                  }`}
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Suscripción</span>
+                  {activePlanName && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded font-bold border ${
+                        currentTab === 'subscription'
+                          ? 'bg-emerald-700 text-white border-emerald-500'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {activePlanName}
+                    </span>
+                  )}
+                </button>
+              )}
+            </nav>
+          )}
         </div>
 
         {/* Right side: Role selector & New Form CTA */}
         <div className="flex items-center gap-3">
-          {canCreateForm && (
+          {canCreateForm && !currentLock.isLocked && (
             <button
               onClick={onNewForm}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-xs font-semibold transition-colors border border-slate-900"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors border border-emerald-700"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Nuevo Formulario</span>
@@ -199,26 +219,35 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="relative">
             <button
               onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors text-left"
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border bg-white transition-colors text-left ${
+                currentLock.isLocked
+                  ? 'border-red-500 bg-red-50 hover:bg-red-100'
+                  : 'border-blue-200 hover:bg-blue-50'
+              }`}
             >
               <img
                 src={currentUser.avatar}
                 alt={currentUser.name}
-                className="w-6 h-6 rounded-full object-cover border border-slate-300"
+                className="w-6 h-6 rounded-full object-cover border border-blue-200"
               />
               <div className="hidden lg:block">
-                <div className="text-xs font-semibold text-slate-900 leading-tight">
-                  {currentUser.name}
+                <div className="text-xs font-bold text-slate-900 leading-tight flex items-center gap-1">
+                  <span>{currentUser.name}</span>
+                  {currentLock.isLocked && <Lock className="w-3 h-3 text-red-600" />}
                 </div>
                 <div className="flex items-center gap-1 mt-0.5">
                   <span
-                    className={`inline-block text-[10px] font-semibold px-1.5 py-0.2 rounded border ${currentRole.badgeBg} ${currentRole.badgeText} ${currentRole.badgeBorder}`}
+                    className={`inline-block text-[10px] font-bold px-1.5 py-0.2 rounded border ${
+                      currentLock.isLocked
+                        ? 'bg-red-600 text-white border-red-700'
+                        : `${currentRole.badgeBg} ${currentRole.badgeText} ${currentRole.badgeBorder}`
+                    }`}
                   >
-                    {currentRole.name.split(' ')[0]}
+                    {currentLock.isLocked ? 'BLOQUEADO' : currentRole.name.split(' ')[0]}
                   </span>
                 </div>
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-1" />
+              <ChevronDown className="w-3.5 h-3.5 text-blue-600 ml-1" />
             </button>
 
             {/* Dropdown Menu */}
@@ -228,13 +257,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="fixed inset-0 z-40"
                   onClick={() => setUserDropdownOpen(false)}
                 />
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-4 py-2 border-b border-slate-100">
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border-2 border-blue-200 py-2 z-50">
+                  <div className="px-4 py-2 border-b border-blue-100 bg-blue-50/50">
+                    <p className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
                       Control de Acceso (RBAC)
                     </p>
                     <p className="text-xs text-slate-600 mt-0.5">
-                      Cambia de usuario para simular accesos y permisos.
+                      Cambia de usuario para verificar roles, permisos y bloqueos.
                     </p>
                   </div>
 
@@ -244,10 +273,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       const uRole = roles.find((r) => r.id === user.role) || {
                         name: user.role,
                         description: '',
-                        badgeBg: 'bg-slate-100',
-                        badgeText: 'text-slate-800',
-                        badgeBorder: 'border-slate-200',
+                        badgeBg: 'bg-blue-50',
+                        badgeText: 'text-blue-800',
+                        badgeBorder: 'border-blue-200',
                       };
+                      const uLock = evaluateUserLockStatus(user, globalSubscription);
+
                       return (
                         <button
                           key={user.id}
@@ -255,30 +286,44 @@ export const Navbar: React.FC<NavbarProps> = ({
                             onSwitchUser(user);
                             setUserDropdownOpen(false);
                           }}
-                          className={`w-full text-left px-4 py-2.5 flex items-start gap-3 hover:bg-slate-50 transition-colors ${
-                            isSelected ? 'bg-slate-100/60' : ''
+                          className={`w-full text-left px-4 py-2.5 flex items-start gap-3 hover:bg-blue-50 transition-colors ${
+                            isSelected ? 'bg-blue-50/80' : ''
                           }`}
                         >
                           <img
                             src={user.avatar}
                             alt={user.name}
-                            className="w-7 h-7 rounded-full object-cover border border-slate-200 mt-0.5"
+                            className="w-7 h-7 rounded-full object-cover border border-blue-200 mt-0.5"
                           />
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-slate-900">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-bold text-slate-900 truncate">
                                 {user.name}
                               </span>
                               {isSelected && (
-                                <UserCheck className="w-3.5 h-3.5 text-slate-900" />
+                                <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 mt-0.5">
+                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                               <span
-                                className={`text-[10px] font-medium px-1.5 py-0.2 rounded border ${uRole.badgeBg} ${uRole.badgeText} ${uRole.badgeBorder}`}
+                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${uRole.badgeBg} ${uRole.badgeText} ${uRole.badgeBorder}`}
                               >
                                 {uRole.name}
                               </span>
+                              {uLock.isLocked ? (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded bg-red-600 text-white">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  {uLock.reason === 'subscription_expired'
+                                    ? 'Suscripción Vencida'
+                                    : uLock.reason === 'temp_timeout'
+                                    ? 'Bloqueo Temporal'
+                                    : 'Bloqueado'}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Activo
+                                </span>
+                              )}
                             </div>
                             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
                               {user.department} • {user.email}
@@ -289,8 +334,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     })}
                   </div>
 
-                  <div className="px-4 py-2 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-600 rounded-b-lg">
-                    <span className="font-semibold text-slate-800">Rol activo:</span> {currentRole.name}
+                  <div className="px-4 py-2 border-t border-blue-100 bg-blue-50 text-[11px] text-blue-900 rounded-b-lg">
+                    <span className="font-bold">Rol activo:</span> {currentRole.name}
                   </div>
                 </div>
               </>

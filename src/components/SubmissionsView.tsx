@@ -1,16 +1,14 @@
 import React, { useState } from 'react';
-import { 
-  FileSpreadsheet, 
-  FileDown, 
-  Search, 
-  Filter, 
-  Printer, 
-  Eye, 
-  CheckCircle2, 
-  Clock, 
+import {
+  FileSpreadsheet,
+  FileDown,
+  Search,
+  Filter,
+  Printer,
+  Eye,
   AlertCircle,
   Layers,
-  ShieldAlert
+  ShieldAlert,
 } from 'lucide-react';
 import { Form, FormSubmission } from '../types';
 import { exportToExcel, exportToCSV, printSubmissionPDF } from '../utils/exportUtils';
@@ -72,7 +70,6 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
     if (statusFilter !== 'all' && sub.status !== statusFilter) return false;
     if (!searchQuery) return true;
 
-    // Search across all submission field values
     const query = searchQuery.toLowerCase();
     const dataMatches = Object.values(sub.data).some((val) =>
       String(val || '').toLowerCase().includes(query)
@@ -82,43 +79,36 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
   });
 
   const handleExportExcel = () => {
-    if (!canExportExcel) {
-      alert('Tu rol no cuenta con permiso para exportar a Excel.');
-      return;
-    }
+    if (!canExportExcel) return;
     exportToExcel(currentForm, filteredSubmissions);
   };
 
   const handleExportCSV = () => {
-    if (!canExportExcel) {
-      alert('Tu rol no cuenta con permiso para exportar.');
-      return;
-    }
+    if (!canExportExcel) return;
     exportToCSV(currentForm, filteredSubmissions);
   };
 
-  // Get primary display fields (skip heading and divider)
   const displayFields = currentForm.fields.filter(
     (f) => f.type !== 'heading' && f.type !== 'divider'
   );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Top Header & Form Switcher - Executive clean style */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200">
+      {/* Top Header & Form Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border-2 border-blue-200">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 border border-slate-800">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 border border-blue-700">
             <Layers className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">
               Control de Respuestas y Tablas
             </span>
             <div className="flex items-center gap-2 mt-0.5">
               <select
                 value={currentForm.id}
                 onChange={(e) => onSelectFormId(e.target.value)}
-                className="text-sm font-bold text-slate-900 bg-transparent border-b border-dashed border-slate-300 pb-0.5 focus:outline-none cursor-pointer"
+                className="text-sm font-extrabold text-slate-900 bg-transparent border-b-2 border-dashed border-blue-300 pb-0.5 focus:outline-none cursor-pointer"
               >
                 {forms.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -136,7 +126,7 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
             <>
               <button
                 onClick={handleExportExcel}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-xs font-semibold transition-colors border border-slate-900"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors border border-emerald-700"
                 title="Genera y descarga un archivo .xlsx formateado"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -145,15 +135,15 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
 
               <button
                 onClick={handleExportCSV}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-md text-xs font-semibold transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 bg-white border border-blue-300 hover:bg-blue-50 text-blue-700 rounded-md text-xs font-bold transition-colors"
               >
-                <FileDown className="w-3.5 h-3.5 text-slate-500" />
+                <FileDown className="w-3.5 h-3.5" />
                 <span>Exportar CSV</span>
               </button>
             </>
           ) : (
-            <span className="text-xs text-slate-400 italic flex items-center gap-1">
-              <ShieldAlert className="w-3.5 h-3.5" /> Exportación no autorizada para tu rol
+            <span className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-1.5 rounded-md font-bold flex items-center gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5" /> Exportación Excel/CSV no autorizada para tu rol
             </span>
           )}
         </div>
@@ -161,38 +151,38 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+        <div className="bg-white p-4 rounded-xl border border-blue-200 border-t-4 border-t-blue-600">
+          <span className="text-xs font-bold text-blue-800 uppercase tracking-wider block">
             Total Respuestas
           </span>
-          <span className="text-2xl font-bold text-slate-900 mt-1 block">
+          <span className="text-2xl font-extrabold text-slate-900 mt-1 block">
             {formSubmissions.length}
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+        <div className="bg-white p-4 rounded-xl border border-red-200 border-t-4 border-t-red-600">
+          <span className="text-xs font-bold text-red-800 uppercase tracking-wider block">
             Nuevas Sin Revisar
           </span>
-          <span className="text-2xl font-bold text-slate-800 mt-1 block">
+          <span className="text-2xl font-extrabold text-red-700 mt-1 block">
             {formSubmissions.filter((s) => s.status === 'new').length}
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+        <div className="bg-white p-4 rounded-xl border border-emerald-200 border-t-4 border-t-emerald-600">
+          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block">
             Aprobadas
           </span>
-          <span className="text-2xl font-bold text-emerald-700 mt-1 block">
+          <span className="text-2xl font-extrabold text-emerald-700 mt-1 block">
             {formSubmissions.filter((s) => s.status === 'approved').length}
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+        <div className="bg-white p-4 rounded-xl border border-blue-200 border-t-4 border-t-blue-500">
+          <span className="text-xs font-bold text-blue-800 uppercase tracking-wider block">
             Último Registro
           </span>
-          <span className="text-xs font-semibold text-slate-700 mt-2 block truncate">
+          <span className="text-xs font-bold text-slate-700 mt-2 block truncate">
             {formSubmissions[0]
               ? new Date(formSubmissions[0].createdAt).toLocaleDateString('es-ES', {
                   day: '2-digit',
@@ -206,20 +196,20 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
       </div>
 
       {/* Filters & Search Toolbar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-xl border border-blue-200">
         <div className="relative w-full sm:w-80">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-blue-500 absolute left-3 top-2.5" />
           <input
             type="text"
             placeholder="Buscar por nombre, correo, respuesta..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+            className="w-full pl-8 pr-3 py-1.5 text-xs border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
           />
         </div>
 
         <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto">
-          <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
+          <span className="text-xs font-bold text-blue-800 mr-1 flex items-center gap-1">
             <Filter className="w-3 h-3" /> Filtro:
           </span>
           {[
@@ -231,11 +221,11 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
           ].map((item) => (
             <button
               key={item.id}
-              onClick={() => setStatusFilter(item.id as any)}
-              className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
+              onClick={() => setStatusFilter(item.id as 'all' | 'new' | 'reviewed' | 'approved' | 'rejected')}
+              className={`px-2.5 py-1 text-xs font-bold rounded transition-colors whitespace-nowrap ${
                 statusFilter === item.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
               }`}
             >
               {item.label}
@@ -245,19 +235,19 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
       </div>
 
       {/* Data Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-blue-200 overflow-hidden">
         {filteredSubmissions.length === 0 ? (
           <div className="py-16 text-center space-y-2">
-            <AlertCircle className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-xs font-semibold text-slate-700">No se encontraron respuestas</p>
-            <p className="text-xs text-slate-400">
-              Prueba cambiando los filtros o usa la "Vista Previa" para enviar una respuesta de prueba.
+            <AlertCircle className="w-8 h-8 text-blue-300 mx-auto" />
+            <p className="text-xs font-bold text-slate-700">No se encontraron respuestas</p>
+            <p className="text-xs text-slate-500">
+              Prueba cambiando los filtros o usa la &quot;Vista Previa&quot; para enviar una respuesta de prueba.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+              <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold uppercase tracking-wider">
                 <tr>
                   <th className="py-3 px-4 w-12">#</th>
                   <th className="py-3 px-4">Fecha</th>
@@ -274,7 +264,7 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                 {filteredSubmissions.map((sub, idx) => (
                   <tr
                     key={sub.id}
-                    className="hover:bg-slate-50/70 transition-colors cursor-pointer"
+                    className="hover:bg-blue-50/40 transition-colors cursor-pointer"
                     onClick={() => setDetailModalSubmission(sub)}
                   >
                     <td className="py-3 px-4 font-mono text-slate-400">{idx + 1}</td>
@@ -294,16 +284,16 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                         <select
                           value={sub.status}
                           onChange={(e) =>
-                            onUpdateSubmissionStatus(sub.id, e.target.value as any)
+                            onUpdateSubmissionStatus(sub.id, e.target.value as FormSubmission['status'])
                           }
                           className={`text-[10px] font-bold px-2 py-0.5 rounded border cursor-pointer ${
                             sub.status === 'approved'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                               : sub.status === 'reviewed'
-                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              ? 'bg-blue-50 text-blue-700 border-blue-300'
                               : sub.status === 'rejected'
-                              ? 'bg-red-50 text-red-700 border-red-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                              ? 'bg-red-50 text-red-700 border-red-300'
+                              : 'bg-white text-blue-900 border-blue-300'
                           }`}
                         >
                           <option value="new">Nuevo</option>
@@ -347,7 +337,7 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => setDetailModalSubmission(sub)}
-                          className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                          className="p-1 rounded text-blue-600 hover:text-blue-900 hover:bg-blue-50 transition-colors"
                           title="Ver Detalle"
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -355,7 +345,7 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                         {canExportPdf && (
                           <button
                             onClick={() => printSubmissionPDF(currentForm, sub)}
-                            className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                            className="p-1 rounded text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors"
                             title="Imprimir / Exportar a PDF"
                           >
                             <Printer className="w-3.5 h-3.5" />

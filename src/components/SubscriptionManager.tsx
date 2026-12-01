@@ -14,6 +14,8 @@ import {
   AlertTriangle,
   Building2,
   Lock,
+  QrCode,
+  Landmark,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -126,63 +128,63 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Executive Subscription Status Header */}
-      <div className="bg-slate-900 text-white rounded-xl p-6 sm:p-7 border border-slate-800">
+      {/* Executive Subscription Status Header - Vibrant Blue/White/Green/Red */}
+      <div className="bg-blue-700 text-white rounded-xl p-6 sm:p-7 border-2 border-blue-800">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-semibold">
-              <CreditCard className="w-3.5 h-3.5 text-slate-300" />
-              <span>Suscripción Corporativa & Pasarela de Pagos USA</span>
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-blue-800 border border-blue-500 text-xs text-white font-bold">
+              <CreditCard className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Suscripción Corporativa • Tarjetas USA, QR y Abono Bancario</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
                 Plan Actual: {currentPlan.name}
               </h1>
               <span
                 className={`px-2.5 py-0.5 rounded text-xs font-bold border ${
                   subscription.status === 'active'
-                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
-                    : 'bg-amber-950/60 text-amber-300 border-amber-700'
+                    ? 'bg-emerald-600 text-white border-emerald-400'
+                    : 'bg-red-600 text-white border-red-400'
                 }`}
               >
                 {subscription.status === 'active' ? 'Suscripción Activa' : 'Cancelación Programada'}
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-              Acepta tarjetas principales (Visa, Mastercard, American Express, Discover), débito bancario ACH de EE. UU. y billeteras digitales líderes (Apple Pay, Google Pay, PayPal, Venmo y Cash App Pay).
+            <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
+              Acepta tarjetas principales de EE. UU. (Visa, Mastercard, American Express, Discover), débito ACH, billeteras digitales (Apple Pay, Google Pay, PayPal, Venmo, Cash App Pay), <strong>Pago con QR</strong> y <strong>Abono / Depósito a Cuenta Bancaria</strong>.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0">
-            <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-3">
-              <div className="text-[11px] text-slate-400 font-medium">Ciclo de Cobro</div>
-              <div className="text-sm font-bold text-white mt-0.5">
+            <div className="bg-blue-800/90 border border-blue-500 rounded-lg p-3">
+              <div className="text-[11px] text-blue-200 font-semibold">Ciclo de Cobro</div>
+              <div className="text-sm font-extrabold text-white mt-0.5">
                 {subscription.billingCycle === 'annual' ? 'Anual (-20%)' : 'Mensual'}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-emerald-300 font-bold mt-0.5">
                 ${getDisplayMonthlyPrice(currentPlan, subscription.billingCycle)} USD/mes
               </div>
             </div>
 
-            <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-3">
-              <div className="text-[11px] text-slate-400 font-medium">Formularios</div>
-              <div className="text-sm font-bold text-white mt-0.5">
+            <div className="bg-blue-800/90 border border-blue-500 rounded-lg p-3">
+              <div className="text-[11px] text-blue-200 font-semibold">Formularios</div>
+              <div className="text-sm font-extrabold text-white mt-0.5">
                 {formsCount} /{' '}
                 {currentPlan.maxForms === 'unlimited' ? 'Ilimitados' : currentPlan.maxForms}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-blue-200 mt-0.5">
                 {usersCount} /{' '}
                 {currentPlan.maxSeats === 'unlimited' ? '∞' : currentPlan.maxSeats} usuarios
               </div>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 bg-slate-800/80 border border-slate-700 rounded-lg p-3">
-              <div className="text-[11px] text-slate-400 font-medium">Próxima Renovación</div>
-              <div className="text-sm font-bold text-white mt-0.5 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-300" />
+            <div className="col-span-2 sm:col-span-1 bg-blue-800/90 border border-blue-500 rounded-lg p-3">
+              <div className="text-[11px] text-blue-200 font-semibold">Próxima Renovación</div>
+              <div className="text-sm font-extrabold text-white mt-0.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-emerald-300" />
                 {formatDate(subscription.currentPeriodEnd)}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-blue-200 mt-0.5">
                 {subscription.autoRenew ? 'Renovación automática' : 'No se renovará'}
               </div>
             </div>
@@ -192,7 +194,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
       {/* Feedback Banner */}
       {successBanner && (
-        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs font-semibold">
+        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border-2 border-emerald-400 bg-emerald-50 text-emerald-900 text-xs font-bold">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{successBanner}</span>
@@ -207,22 +209,22 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
       )}
 
       {!canManageBilling && (
-        <div className="flex items-center gap-2.5 p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+        <div className="flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-red-300 bg-red-50 text-red-900 text-xs font-bold">
+          <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
           <span>
-            Tu rol actual es de solo lectura en Facturación. Cambia al rol Propietario o Administrador para modificar planes o tarjetas.
+            Tu rol actual es de solo lectura en Facturación. Cambia al rol Superadmin o Administrador para modificar planes o métodos de pago.
           </span>
         </div>
       )}
 
       {/* Navigation Subtabs */}
-      <div className="flex border-b border-slate-200 bg-white rounded-t-xl px-4 pt-1 overflow-x-auto">
+      <div className="flex border-b border-blue-200 bg-white rounded-t-xl px-4 pt-1 overflow-x-auto">
         <button
           onClick={() => setActiveSubtab('plans')}
           className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeSubtab === 'plans'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-blue-600 text-blue-700'
+              : 'border-transparent text-slate-500 hover:text-blue-700'
           }`}
         >
           <Star className="w-4 h-4" />
@@ -233,20 +235,20 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           onClick={() => setActiveSubtab('methods')}
           className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeSubtab === 'methods'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-emerald-700'
           }`}
         >
           <CreditCard className="w-4 h-4" />
-          Métodos de Pago USA ({paymentMethods.length})
+          Métodos de Pago, QR y Bancos ({paymentMethods.length})
         </button>
 
         <button
           onClick={() => setActiveSubtab('invoices')}
           className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeSubtab === 'invoices'
-              ? 'border-slate-900 text-slate-900'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-red-600 text-red-700'
+              : 'border-transparent text-slate-500 hover:text-red-700'
           }`}
         >
           <Receipt className="w-4 h-4" />
@@ -258,10 +260,10 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
       {activeSubtab === 'plans' && (
         <div className="space-y-6">
           {/* Accepted US Networks Bar + Billing Cycle Switch */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-white rounded-xl border border-blue-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-900">
-                Redes y Métodos Aceptados en EE. UU. (USD)
+              <div className="text-xs font-bold text-blue-900">
+                Métodos Aceptados en EE. UU. (USD), Pago QR y Abono Bancario
               </div>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <CardBrandBadge brand="visa" />
@@ -274,16 +276,18 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 <USMethodBadge type="paypal" />
                 <USMethodBadge type="venmo" />
                 <USMethodBadge type="cash_app" />
+                <USMethodBadge type="qr_pay" />
+                <USMethodBadge type="bank_transfer" />
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg border border-slate-200 self-start md:self-center">
+            <div className="flex items-center gap-2 bg-blue-50 p-1 rounded-lg border border-blue-200 self-start md:self-center">
               <button
                 onClick={() => setSelectedCycle('monthly')}
                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${
                   selectedCycle === 'monthly'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-blue-800 hover:bg-blue-100'
                 }`}
               >
                 Facturación Mensual
@@ -292,8 +296,8 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 onClick={() => setSelectedCycle('annual')}
                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors flex items-center gap-1.5 ${
                   selectedCycle === 'annual'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-blue-800 hover:bg-blue-100'
                 }`}
               >
                 <span>Facturación Anual</span>
@@ -317,26 +321,26 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                   key={plan.id}
                   className={`bg-white rounded-xl border p-5 flex flex-col justify-between transition-colors ${
                     plan.popular
-                      ? 'border-slate-900 ring-1 ring-slate-900'
-                      : 'border-slate-200'
+                      ? 'border-2 border-blue-600 ring-1 ring-blue-600'
+                      : 'border-blue-200'
                   }`}
                 >
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-base font-bold text-slate-900">{plan.name}</h3>
+                        <h3 className="text-base font-extrabold text-blue-950">{plan.name}</h3>
                         <p className="text-xs text-slate-500 mt-1 min-h-[32px]">{plan.tagline}</p>
                       </div>
                       {plan.popular && (
-                        <span className="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                        <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
                           Popular
                         </span>
                       )}
                     </div>
 
-                    <div className="pb-4 border-b border-slate-100">
+                    <div className="pb-4 border-b border-blue-100">
                       <div className="flex items-baseline gap-1">
-                        <span className="text-3xl font-extrabold text-slate-900">
+                        <span className="text-3xl font-extrabold text-blue-700">
                           ${monthlyEquivalent}
                         </span>
                         <span className="text-xs font-semibold text-slate-500">USD / mes</span>
@@ -353,18 +357,18 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     <ul className="space-y-2">
                       {plan.features.map((feat, idx) => (
                         <li key={idx} className="flex items-start gap-2 text-xs text-slate-700">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-slate-900 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="pt-5 mt-5 border-t border-slate-100">
+                  <div className="pt-5 mt-5 border-t border-blue-100">
                     {isCurrent ? (
                       <button
                         disabled
-                        className="w-full py-2 px-3 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 cursor-default"
+                        className="w-full py-2 px-3 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 cursor-default"
                       >
                         Plan Activo Actual
                       </button>
@@ -383,8 +387,8 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                           !canManageBilling
                             ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                             : plan.popular
-                            ? 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
-                            : 'bg-white hover:bg-slate-50 text-slate-900 border-slate-300'
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-700'
+                            : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
                         }`}
                       >
                         {plan.monthlyPriceUsd === 0
@@ -400,12 +404,12 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
           {/* Subscription Controls Footer */}
           {canManageBilling && currentPlan.monthlyPriceUsd > 0 && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h4 className="text-sm font-bold text-slate-900">
+                <h4 className="text-sm font-bold text-blue-900">
                   Control de Renovación Automática
                 </h4>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-600 mt-0.5">
                   Administra si tu suscripción {currentPlan.name} se renueva automáticamente el{' '}
                   {formatDate(subscription.currentPeriodEnd)}.
                 </p>
@@ -413,7 +417,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={onToggleAutoRenew}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-800 transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold border border-blue-300 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>
@@ -425,7 +429,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     onClick={() => {
                       if (
                         confirm(
-                          '¿Deseas cancelar la renovación al finalizar el período actual? Conservarás acceso hasta la fecha de corte.'
+                          '¿Deseas cancelar la renovación al finalizar el período actual? Al vencer el plazo las cuentas dependientes serán bloqueadas automáticamente.'
                         )
                       ) {
                         onCancelSubscription();
@@ -434,7 +438,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         );
                       }
                     }}
-                    className="px-3 py-2 text-xs font-semibold border border-red-200 rounded-md bg-red-50 hover:bg-red-100 text-red-700 transition-colors"
+                    className="px-3 py-2 text-xs font-bold border border-red-300 rounded-md bg-red-600 hover:bg-red-700 text-white transition-colors"
                   >
                     Cancelar Suscripción
                   </button>
@@ -445,26 +449,26 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       )}
 
-      {/* TAB 2: SAVED PAYMENT METHODS (USA) */}
+      {/* TAB 2: SAVED PAYMENT METHODS (USA + QR + BANK) */}
       {activeSubtab === 'methods' && (
         <div className="space-y-5">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                Bóveda de Métodos de Pago Tokenizados (EE. UU.)
+              <h3 className="text-sm font-bold text-blue-900">
+                Bóveda de Métodos de Pago (Tarjetas USA, QR y Cuenta Bancaria)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Registra tarjetas Visa, Mastercard, American Express, Discover, cuentas bancarias ACH o billeteras (Apple Pay, Google Pay, PayPal, Venmo, Cash App Pay). Nunca almacenamos CVV ni números completos.
+              <p className="text-xs text-slate-600 mt-0.5">
+                Registra tarjetas Visa, Mastercard, American Express, Discover, cuentas ACH, billeteras digitales, Pago QR o Abono Bancario. Nunca almacenamos CVV ni números completos.
               </p>
             </div>
 
             {canManageBilling && (
               <button
                 onClick={() => setIsAddMethodModalOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-xs font-bold border border-slate-900 shrink-0 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold border border-emerald-700 shrink-0 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Agregar Método USA</span>
+                <span>Agregar Método</span>
               </button>
             )}
           </div>
@@ -474,16 +478,20 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
               <div
                 key={pm.id}
                 className={`bg-white rounded-xl border p-5 flex flex-col justify-between gap-4 ${
-                  pm.isDefault ? 'border-slate-900' : 'border-slate-200'
+                  pm.isDefault ? 'border-2 border-blue-600' : 'border-blue-200'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
                       {pm.type === 'ach' ? (
-                        <Building2 className="w-5 h-5 text-slate-700" />
+                        <Building2 className="w-5 h-5 text-blue-700" />
+                      ) : pm.type === 'qr_pay' ? (
+                        <QrCode className="w-5 h-5 text-blue-700" />
+                      ) : pm.type === 'bank_transfer' ? (
+                        <Landmark className="w-5 h-5 text-emerald-700" />
                       ) : (
-                        <CreditCard className="w-5 h-5 text-slate-700" />
+                        <CreditCard className="w-5 h-5 text-blue-700" />
                       )}
                     </div>
                     <div>
@@ -503,7 +511,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                   </div>
 
                   {pm.isDefault && (
-                    <span className="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold shrink-0">
+                    <span className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold shrink-0">
                       Predeterminado
                     </span>
                   )}
@@ -514,12 +522,12 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     {!pm.isDefault ? (
                       <button
                         onClick={() => onSetDefaultPaymentMethod(pm.id)}
-                        className="text-xs font-semibold text-slate-700 hover:text-slate-900 underline"
+                        className="text-xs font-bold text-blue-700 hover:text-blue-900 underline"
                       >
                         Establecer como predeterminado
                       </button>
                     ) : (
-                      <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+                      <span className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         Activo para renovaciones
                       </span>
@@ -528,12 +536,11 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     <button
                       onClick={() => {
                         if (paymentMethods.length <= 1) {
-                          alert('Debe permanecer al menos un método de pago registrado.');
                           return;
                         }
                         onDeletePaymentMethod(pm.id);
                       }}
-                      className="flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700"
+                      className="flex items-center gap-1 text-xs font-bold text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Eliminar</span>
@@ -548,14 +555,14 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
       {/* TAB 3: INVOICES */}
       {activeSubtab === 'invoices' && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-xl border border-blue-200 overflow-hidden">
+          <div className="p-5 border-b border-blue-200 flex items-center justify-between bg-blue-50/40">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-blue-900">
                 Historial de Facturación y Comprobantes (USD)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Registro fiscal de cargos realizados con tarjetas USA, ACH o billeteras digitales.
+              <p className="text-xs text-slate-600 mt-0.5">
+                Registro fiscal de cargos realizados con tarjetas USA, ACH, billeteras digitales, QR o Abono Bancario.
               </p>
             </div>
           </div>
@@ -563,7 +570,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                <tr className="bg-blue-50 border-b border-blue-200 text-[11px] font-bold text-blue-900 uppercase tracking-wider">
                   <th className="py-3 px-4">Factura #</th>
                   <th className="py-3 px-4">Fecha</th>
                   <th className="py-3 px-4">Plan</th>
@@ -575,8 +582,8 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {invoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                  <tr key={inv.id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-blue-900">
                       {inv.invoiceNumber}
                     </td>
                     <td className="py-3 px-4 text-slate-600">{formatDate(inv.date)}</td>
@@ -591,7 +598,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                       ${inv.amountUsd.toFixed(2)} USD
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 text-[11px] font-bold">
                         <CheckCircle2 className="w-3 h-3" />
                         Pagada
                       </span>
@@ -599,7 +606,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     <td className="py-3 px-4 text-right">
                       <button
                         onClick={() => setViewingInvoice(inv)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-blue-300 bg-white hover:bg-blue-50 text-blue-700 font-bold text-[11px]"
                       >
                         <Receipt className="w-3 h-3" />
                         Ver Recibo
@@ -616,11 +623,11 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
       {/* CHECKOUT MODAL FOR PLAN UPGRADE */}
       {checkoutPlan && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
+            <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <div>
-                <div className="text-[11px] text-slate-300 uppercase font-bold tracking-wider">
-                  Checkout Seguro EE. UU. (USD)
+                <div className="text-[11px] text-blue-200 uppercase font-bold tracking-wider">
+                  Checkout Seguro — Tarjeta, QR o Abono Bancario
                 </div>
                 <h3 className="text-base font-bold">
                   Suscripción al Plan {checkoutPlan.name} (
@@ -629,7 +636,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
               </div>
               <button
                 onClick={() => setCheckoutPlan(null)}
-                className="p-1.5 rounded hover:bg-slate-800 text-slate-300"
+                className="p-1.5 rounded hover:bg-blue-800 text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -637,21 +644,21 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
             <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
               {/* Order summary */}
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold text-slate-900">
+                  <div className="text-xs font-bold text-blue-950">
                     FormCraft {checkoutPlan.name} —{' '}
                     {selectedCycle === 'annual' ? 'Ciclo Anual (12 meses)' : 'Ciclo Mensual'}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
+                  <div className="text-[11px] text-blue-700 mt-0.5">
                     Facturado a: {currentUser.name} ({currentUser.email})
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-lg font-extrabold text-slate-900">
+                  <div className="text-lg font-extrabold text-emerald-700">
                     ${getPlanPrice(checkoutPlan, selectedCycle).toFixed(2)} USD
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-slate-600">
                     {selectedCycle === 'annual' ? 'por año' : 'por mes'}
                   </div>
                 </div>
@@ -674,15 +681,15 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
       {/* ADD PAYMENT METHOD MODAL */}
       {isAddMethodModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
+            <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-slate-300" />
-                <h3 className="text-base font-bold">Agregar Nuevo Método de Pago (EE. UU.)</h3>
+                <Lock className="w-4 h-4 text-emerald-300" />
+                <h3 className="text-base font-bold">Agregar Método (Tarjeta USA, QR o Cuenta Bancaria)</h3>
               </div>
               <button
                 onClick={() => setIsAddMethodModalOpen(false)}
-                className="p-1.5 rounded hover:bg-slate-800 text-slate-300"
+                className="p-1.5 rounded hover:bg-blue-800 text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -706,29 +713,29 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
       {/* RECEIPT / INVOICE MODAL */}
       {viewingInvoice && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 w-full max-w-lg overflow-hidden">
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-lg overflow-hidden">
+            <div className="px-6 py-4 bg-blue-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-slate-300" />
+                <Receipt className="w-4 h-4 text-emerald-300" />
                 <span className="text-sm font-bold">Comprobante de Pago — {viewingInvoice.invoiceNumber}</span>
               </div>
               <button
                 onClick={() => setViewingInvoice(null)}
-                className="p-1 rounded hover:bg-slate-800 text-slate-300"
+                className="p-1 rounded hover:bg-blue-800 text-white"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-6 space-y-4 text-xs">
-              <div className="flex justify-between items-start border-b border-slate-200 pb-4">
+              <div className="flex justify-between items-start border-b border-blue-100 pb-4">
                 <div>
-                  <div className="font-bold text-slate-900 text-sm">FormCraft Enterprise LLC</div>
+                  <div className="font-bold text-blue-950 text-sm">FormCraft Enterprise LLC</div>
                   <div className="text-slate-500 mt-0.5">1200 Brickell Ave, Suite 1950</div>
                   <div className="text-slate-500">Miami, FL 33131, United States</div>
                 </div>
                 <div className="text-right">
-                  <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                  <span className="inline-block px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">
                     PAGADA (USD)
                   </span>
                   <div className="text-slate-500 mt-1">{formatDate(viewingInvoice.date)}</div>
@@ -750,9 +757,9 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="font-bold text-slate-800">Total Pagado</span>
-                <span className="text-lg font-extrabold text-slate-900">
+              <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+                <span className="font-bold text-emerald-900">Total Pagado</span>
+                <span className="text-lg font-extrabold text-emerald-700">
                   ${viewingInvoice.amountUsd.toFixed(2)} USD
                 </span>
               </div>
@@ -760,7 +767,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md font-bold"
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-bold"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir Recibo</span>

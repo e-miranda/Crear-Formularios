@@ -370,8 +370,8 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
             onClick={() => setRightPanelTab(rightPanelTab === 'billing' ? null : 'billing')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
               rightPanelTab === 'billing' || currentForm.subscriptionConfig?.enabled
-                ? 'bg-slate-900 border-slate-900 text-white'
-                : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+                ? 'bg-emerald-600 border-emerald-700 text-white'
+                : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
             }`}
           >
             <CreditCard className="w-4 h-4" />
@@ -386,7 +386,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
             onClick={() => setRightPanelTab(rightPanelTab === 'theme' ? null : 'theme')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
               rightPanelTab === 'theme'
-                ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                ? 'bg-blue-50 border-blue-400 text-blue-700'
                 : 'border-slate-300 text-slate-700 hover:bg-slate-50'
             }`}
           >
@@ -396,7 +396,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
 
           <button
             onClick={() => setIsPreviewOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-300 text-blue-700 bg-blue-50/40 hover:bg-blue-50 transition-colors"
           >
             <Eye className="w-4 h-4 text-blue-600" />
             <span className="hidden sm:inline">Vista Previa</span>
@@ -660,8 +660,8 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                 planTitle: 'Membresía Mensual',
                 priceUsd: 29,
                 interval: 'monthly',
-                description: 'Suscripción recurrente con cobro seguro en EE. UU.',
-                acceptedMethods: ['card', 'ach', 'apple_pay', 'google_pay', 'paypal', 'venmo', 'cash_app'],
+                description: 'Suscripción recurrente con cobro seguro (Tarjeta, QR, Abono Banco).',
+                acceptedMethods: ['card', 'qr_pay', 'bank_transfer', 'ach', 'apple_pay', 'google_pay', 'paypal', 'venmo', 'cash_app'],
               };
               const subCfg = currentForm.subscriptionConfig || defaultSub;
               const updateSub = (patch: Partial<FormSubscriptionConfig>) => {
@@ -674,6 +674,8 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
 
               const allMethods: USPaymentMethodType[] = [
                 'card',
+                'qr_pay',
+                'bank_transfer',
                 'ach',
                 'apple_pay',
                 'google_pay',

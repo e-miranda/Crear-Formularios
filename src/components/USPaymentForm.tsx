@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   CreditCard,
   Building2,
@@ -8,6 +8,10 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
+  QrCode,
+  Landmark,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { SavedPaymentMethod, USPaymentMethodType } from '../types';
 import { US_STATES } from '../mockData';
@@ -42,6 +46,8 @@ interface USPaymentFormProps {
 
 const ALL_US_METHODS: USPaymentMethodType[] = [
   'card',
+  'qr_pay',
+  'bank_transfer',
   'ach',
   'apple_pay',
   'google_pay',
@@ -89,6 +95,18 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
   const [accountType, setAccountType] = useState<'checking' | 'savings'>('checking');
   const [achMandateAccepted, setAchMandateAccepted] = useState(false);
 
+  // QR Pay fields
+  const [qrNetwork, setQrNetwork] = useState<'Zelle QR' | 'FedNow QR' | 'PayPal QR' | 'Banco QR'>('Zelle QR');
+  const [qrReference, setQrReference] = useState('');
+  const [qrConfirmed, setQrConfirmed] = useState(false);
+
+  // Bank Deposit / Abono a Cuenta fields
+  const [depositSenderBank, setDepositSenderBank] = useState('');
+  const [depositReference, setDepositReference] = useState('');
+  const [depositDate, setDepositDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [depositConfirmed, setDepositConfirmed] = useState(false);
+  const [copiedAccount, setCopiedAccount] = useState(false);
+
   // US Digital Wallets fields
   const [paypalEmail, setPaypalEmail] = useState(defaultEmail);
   const [venmoHandle, setVenmoHandle] = useState('');
@@ -97,6 +115,11 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
   const [saveToVault, setSaveToVault] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const qrOrderCode = useMemo(
+    () => `QR-FC-${Math.floor(100000 + Math.random() * 900000)}`,
+    []
+  );
 
   const detectedBrand = detectCardBrand(cardNumber);
 
@@ -289,6 +312,57 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
       return;
     }
 
+    if (selectedType === 'qr_pay') {
+      if (!qrConfirmed && !qrReference.trim()) {
+        nextErrors.qrPay = 'Escanea el código QR y confirma el pago o ingresa el código de referencia.';
+      }
+      if (Object.keys(nextErrors).length > 0) {
+        setErrors(nextErrors);
+        return;
+      }
+      const ref = qrReference.trim() || qrOrderCode;
+      const tokenized: SavedPaymentMethod = {
+        id: `pm-${Date.now()}`,
+        type: 'qr_pay',
+        label: `Pago QR (${qrNetwork}) • ${ref}`,
+        walletHandle: ref,
+        holderName: holderName.trim() || defaultHolderName || 'Pagador QR',
+        isDefault: isAddingMethodOnly,
+        createdAt: new Date().toISOString(),
+      };
+      onCompletePayment({ method: tokenized, saveToVault });
+      return;
+    }
+
+    if (selectedType === 'bank_transfer') {
+      if (!depositSenderBank.trim()) {
+        nextErrors.depositSenderBank = 'Indica el banco desde donde realizaste el abono o depósito.';
+      }
+      if (depositReference.trim().length < 4) {
+        nextErrors.depositReference = 'Ingresa el número de boleta o referencia de transferencia (mín. 4 caracteres).';
+      }
+      if (!depositConfirmed) {
+        nextErrors.depositConfirmed = 'Marca la confirmación del abono bancario realizado.';
+      }
+      if (Object.keys(nextErrors).length > 0) {
+        setErrors(nextErrors);
+        return;
+      }
+      const refClean = depositReference.trim();
+      const tokenized: SavedPaymentMethod = {
+        id: `pm-${Date.now()}`,
+        type: 'bank_transfer',
+        label: `Abono Bancario (${depositSenderBank.trim()}) • Ref ${refClean}`,
+        bankName: depositSenderBank.trim(),
+        walletHandle: refClean,
+        holderName: holderName.trim() || defaultHolderName || 'Titular Abono',
+        isDefault: isAddingMethodOnly,
+        createdAt: new Date().toISOString(),
+      };
+      onCompletePayment({ method: tokenized, saveToVault });
+      return;
+    }
+
     // Apple Pay or Google Pay express tokenization
     if (!walletAuthorized) {
       setErrors({ walletAuth: 'Presiona el botón de autorización biométrica / Express Checkout para continuar.' });
@@ -314,6 +388,18 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
       label: 'Tarjeta USA',
       sub: 'Visa, MC, Amex, Discover',
       icon: <CreditCard className="w-4 h-4" />,
+    },
+    {
+      id: 'qr_pay',
+      label: 'Pago con QR',
+      sub: 'Zelle / FedNow / PayPal QR',
+      icon: <QrCode className="w-4 h-4" />,
+    },
+    {
+      id: 'bank_transfer',
+      label: 'Abono a Cuenta',
+      sub: 'Depósito / Wire Banco',
+      icon: <Landmark className="w-4 h-4" />,
     },
     {
       id: 'ach',
@@ -419,7 +505,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                 className="w-4 h-4 text-slate-900"
               />
               <span className="text-xs font-bold text-slate-800">
-                + Usar otro método de pago (Tarjeta USA, ACH, Apple Pay, PayPal, Venmo, Cash App)
+                + Usar otro método de pago (Tarjeta, Pago QR, Abono Banco, ACH, Billeteras USA)
               </span>
             </label>
           </div>
@@ -430,10 +516,10 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
       {(useSavedId === 'new' || isAddingMethodOnly || availableSaved.length === 0) && (
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-              Selecciona Método de Pago (EE. UU.)
+            <label className="block text-xs font-bold text-blue-800 uppercase tracking-wider mb-2">
+              Selecciona Método de Pago
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {visibleTabs.map((tab) => {
                 const active = selectedType === tab.id;
                 return (
@@ -444,11 +530,12 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                       setSelectedType(tab.id);
                       setErrors({});
                       setWalletAuthorized(false);
+                      setQrConfirmed(false);
                     }}
                     className={`p-2.5 rounded-lg border text-left transition-colors ${
                       active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-700 bg-blue-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
@@ -457,7 +544,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                     </div>
                     <div
                       className={`text-[10px] mt-0.5 truncate ${
-                        active ? 'text-slate-300' : 'text-slate-500'
+                        active ? 'text-blue-100' : 'text-slate-500'
                       }`}
                     >
                       {tab.sub}
@@ -929,13 +1016,255 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
             </div>
           )}
 
+          {/* QR CODE PAYMENT */}
+          {selectedType === 'qr_pay' && (
+            <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/40 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-blue-200">
+                <span className="text-xs font-bold text-blue-900">
+                  Pago Instantáneo con Código QR
+                </span>
+                <USMethodBadge type="qr_pay" />
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4 bg-white p-4 rounded-xl border border-blue-200">
+                {/* Deterministic crisp SVG QR Pattern */}
+                <div className="p-3 bg-white border-2 border-blue-600 rounded-xl shrink-0">
+                  <svg viewBox="0 0 100 100" className="w-32 h-32 text-slate-900" aria-label="Código QR de Pago">
+                    <rect x="0" y="0" width="100" height="100" fill="white" />
+                    {/* Top-left finder */}
+                    <rect x="6" y="6" width="24" height="24" fill="none" stroke="#1d4ed8" strokeWidth="4" />
+                    <rect x="13" y="13" width="10" height="10" fill="#1d4ed8" />
+                    {/* Top-right finder */}
+                    <rect x="70" y="6" width="24" height="24" fill="none" stroke="#1d4ed8" strokeWidth="4" />
+                    <rect x="77" y="13" width="10" height="10" fill="#1d4ed8" />
+                    {/* Bottom-left finder */}
+                    <rect x="6" y="70" width="24" height="24" fill="none" stroke="#1d4ed8" strokeWidth="4" />
+                    <rect x="13" y="77" width="10" height="10" fill="#1d4ed8" />
+                    {/* Data modules */}
+                    <rect x="38" y="8" width="6" height="6" fill="currentColor" />
+                    <rect x="50" y="8" width="12" height="6" fill="currentColor" />
+                    <rect x="38" y="20" width="12" height="6" fill="currentColor" />
+                    <rect x="56" y="20" width="6" height="12" fill="currentColor" />
+                    <rect x="8" y="38" width="6" height="12" fill="currentColor" />
+                    <rect x="20" y="44" width="12" height="6" fill="currentColor" />
+                    <rect x="38" y="38" width="24" height="24" rx="3" fill="#059669" />
+                    <text x="50" y="53" textAnchor="middle" fill="white" fontSize="9" fontWeight="bold">QR</text>
+                    <rect x="68" y="38" width="6" height="12" fill="currentColor" />
+                    <rect x="80" y="38" width="12" height="6" fill="currentColor" />
+                    <rect x="74" y="56" width="18" height="6" fill="currentColor" />
+                    <rect x="38" y="68" width="12" height="6" fill="currentColor" />
+                    <rect x="56" y="74" width="6" height="18" fill="currentColor" />
+                    <rect x="70" y="70" width="10" height="10" fill="#dc2626" />
+                    <rect x="86" y="70" width="8" height="14" fill="currentColor" />
+                    <rect x="70" y="86" width="18" height="8" fill="currentColor" />
+                    <rect x="38" y="82" width="12" height="10" fill="currentColor" />
+                  </svg>
+                </div>
+
+                <div className="flex-1 space-y-2.5 w-full">
+                  <div>
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Comercio</span>
+                    <div className="text-xs font-bold text-slate-900">FormCraft Enterprise LLC</div>
+                  </div>
+                  <div className="flex items-center justify-between bg-blue-50 px-3 py-2 rounded-lg border border-blue-200">
+                    <span className="text-xs font-semibold text-blue-900">Monto a Pagar:</span>
+                    <span className="text-sm font-extrabold text-blue-700">
+                      ${isAddingMethodOnly ? '0.00' : amountUsd.toFixed(2)} USD
+                    </span>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Red QR Compatible
+                    </label>
+                    <select
+                      value={qrNetwork}
+                      onChange={(e) => setQrNetwork(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                    >
+                      <option value="Zelle QR">Zelle QR (Bancos EE. UU.)</option>
+                      <option value="FedNow QR">FedNow Instant QR</option>
+                      <option value="PayPal QR">PayPal QR</option>
+                      <option value="Banco QR">App Bancaria QR</option>
+                    </select>
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-mono">
+                    ID Orden QR: <strong className="text-slate-900">{qrOrderCode}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    N.º de Referencia / Operación QR (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={qrOrderCode}
+                    value={qrReference}
+                    onChange={(e) => {
+                      setQrReference(e.target.value);
+                      clearError('qrPay');
+                    }}
+                    className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrConfirmed(true);
+                      if (!qrReference) setQrReference(qrOrderCode);
+                      clearError('qrPay');
+                    }}
+                    className={`w-full py-2 px-3 rounded-md text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 ${
+                      qrConfirmed
+                        ? 'bg-emerald-600 text-white border-emerald-700'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white border-blue-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{qrConfirmed ? 'Pago QR Escaneado y Confirmado' : 'Confirmar Escaneo QR'}</span>
+                  </button>
+                </div>
+              </div>
+              {errors.qrPay && (
+                <p className="text-[11px] text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" />
+                  {errors.qrPay}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* BANK ACCOUNT DEPOSIT / ABONO A CUENTA */}
+          {selectedType === 'bank_transfer' && (
+            <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
+                <span className="text-xs font-bold text-emerald-900">
+                  Abono o Transferencia Directa a Cuenta Bancaria
+                </span>
+                <USMethodBadge type="bank_transfer" />
+              </div>
+
+              <div className="bg-white p-3.5 rounded-lg border border-emerald-200 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900">Datos de la Cuenta Receptora (USD)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText('FormCraft Enterprise LLC | Bank of America | Routing: 021000021 | Cuenta: 4830-9912-8841');
+                      setCopiedAccount(true);
+                      setTimeout(() => setCopiedAccount(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px] hover:bg-emerald-100"
+                  >
+                    {copiedAccount ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedAccount ? 'Copiado' : 'Copiar Datos'}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500 block">Banco Destino:</span>
+                    <strong className="text-slate-900">Bank of America, N.A. (USA)</strong>
+                  </div>
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500 block">Beneficiario / Titular:</span>
+                    <strong className="text-slate-900">FormCraft Enterprise LLC</strong>
+                  </div>
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500 block">Número de Cuenta (Checking):</span>
+                    <strong className="text-slate-900 font-mono">4830-9912-8841</strong>
+                  </div>
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500 block">ABA Routing / SWIFT Wire:</span>
+                    <strong className="text-slate-900 font-mono">021000021 / BOFAUS3N</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Banco Emisor / Ventanilla
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Chase / Wells Fargo / BCP"
+                    value={depositSenderBank}
+                    onChange={(e) => {
+                      setDepositSenderBank(e.target.value);
+                      clearError('depositSenderBank');
+                    }}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-emerald-600"
+                  />
+                  {errors.depositSenderBank && (
+                    <p className="text-[11px] text-red-600 mt-1">{errors.depositSenderBank}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    N.º de Boleta / Referencia de Abono
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. DEP-904821"
+                    value={depositReference}
+                    onChange={(e) => {
+                      setDepositReference(e.target.value);
+                      clearError('depositReference');
+                    }}
+                    className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:border-emerald-600"
+                  />
+                  {errors.depositReference && (
+                    <p className="text-[11px] text-red-600 mt-1">{errors.depositReference}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Fecha del Abono
+                  </label>
+                  <input
+                    type="date"
+                    value={depositDate}
+                    onChange={(e) => setDepositDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-emerald-200 bg-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={depositConfirmed}
+                  onChange={(e) => {
+                    setDepositConfirmed(e.target.checked);
+                    clearError('depositConfirmed');
+                  }}
+                  className="mt-0.5 w-4 h-4 text-emerald-600 rounded"
+                />
+                <span className="text-[11px] text-slate-700">
+                  Confirmo que he realizado el abono / transferencia por <strong>${isAddingMethodOnly ? '0.00' : amountUsd.toFixed(2)} USD</strong> a la cuenta bancaria indicada con la referencia ingresada.
+                </span>
+              </label>
+              {errors.depositConfirmed && (
+                <p className="text-[11px] text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" />
+                  {errors.depositConfirmed}
+                </p>
+              )}
+            </div>
+          )}
+
           {showSaveOption && !isAddingMethodOnly && (
             <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
               <input
                 type="checkbox"
                 checked={saveToVault}
                 onChange={(e) => setSaveToVault(e.target.checked)}
-                className="w-3.5 h-3.5 text-slate-900 rounded"
+                className="w-3.5 h-3.5 text-blue-600 rounded"
               />
               <span>Guardar método tokenizado para renovaciones automáticas (sin almacenar CVV)</span>
             </label>
@@ -945,12 +1274,12 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
       {/* Security Notice & Action Bar */}
       <div className="pt-2 border-t border-slate-200 space-y-3">
-        <div className="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-md border border-slate-200">
-          <span className="flex items-center gap-1.5 font-medium text-slate-700">
+        <div className="flex items-center justify-between text-[11px] text-slate-600 bg-blue-50/70 px-3 py-2 rounded-md border border-blue-200">
+          <span className="flex items-center gap-1.5 font-medium text-blue-900">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            Tokenización PCI-DSS • Solo se conservan los últimos 4 dígitos
+            Tokenización Segura • Solo se conservan referencias y últimos 4 dígitos
           </span>
-          <span className="font-bold text-slate-900">
+          <span className="font-bold text-blue-900">
             {isAddingMethodOnly ? 'Verificación $0.00 USD' : `$${amountUsd.toFixed(2)} USD / ${intervalLabel}`}
           </span>
         </div>
@@ -960,14 +1289,14 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+              className="px-4 py-2 text-xs font-semibold text-red-700 bg-white border border-red-300 rounded-md hover:bg-red-50 transition-colors"
             >
               Cancelar
             </button>
           )}
           <button
             type="submit"
-            className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-md border border-slate-900 transition-colors"
+            className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md border border-emerald-700 transition-colors"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>

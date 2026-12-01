@@ -64,7 +64,15 @@ export const USMethodBadge: React.FC<{ type: USPaymentMethodType; brand?: CardBr
   const badgeMap: Record<Exclude<USPaymentMethodType, 'card'>, { label: string; classes: string }> = {
     ach: {
       label: 'ACH BANK',
-      classes: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+      classes: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+    },
+    qr_pay: {
+      label: 'PAGO QR',
+      classes: 'border-blue-300 bg-blue-600 text-white',
+    },
+    bank_transfer: {
+      label: 'ABONO BANCO',
+      classes: 'border-emerald-600 bg-emerald-600 text-white',
     },
     apple_pay: {
       label: 'Apple Pay',
@@ -72,15 +80,15 @@ export const USMethodBadge: React.FC<{ type: USPaymentMethodType; brand?: CardBr
     },
     google_pay: {
       label: 'G Pay',
-      classes: 'border-slate-300 bg-white text-slate-800',
+      classes: 'border-blue-300 bg-white text-blue-700',
     },
     paypal: {
       label: 'PayPal',
-      classes: 'border-blue-200 bg-blue-50 text-blue-800',
+      classes: 'border-blue-300 bg-blue-50 text-blue-800',
     },
     venmo: {
       label: 'venmo',
-      classes: 'border-sky-200 bg-sky-50 text-sky-700',
+      classes: 'border-sky-300 bg-sky-50 text-sky-700',
     },
     cash_app: {
       label: '$ Cash App',

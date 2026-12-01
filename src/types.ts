@@ -113,7 +113,11 @@ export interface AppUser {
   role: string;
   avatar: string;
   department: string;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'blocked';
+  lockReason?: 'manual' | 'temp_timeout' | 'subscription_expired';
+  blockedUntil?: string | null;
+  subscriptionExpiresAt?: string | null;
+  customPermissions?: string[] | null;
 }
 
 export type SubscriptionPlanId = 'starter' | 'pro' | 'business' | 'enterprise';
@@ -122,6 +126,8 @@ export type BillingCycle = 'monthly' | 'annual';
 export type USPaymentMethodType =
   | 'card'
   | 'ach'
+  | 'qr_pay'
+  | 'bank_transfer'
   | 'apple_pay'
   | 'google_pay'
   | 'paypal'
