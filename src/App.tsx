@@ -244,26 +244,170 @@ export default function App() {
   const activePlan =
     SUBSCRIPTION_PLANS.find((p) => p.id === subscription.planId) || SUBSCRIPTION_PLANS[0];
 
-  const handleLoginSuccess = (
-    user: AppUser,
-    updatedCredential?: { passwordHash: string; passwordSalt: string }
-  ) => {
-    if (updatedCredential) {
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === user.id
-            ? {
-                ...u,
-                passwordHash: updatedCredential.passwordHash,
-                passwordSalt: updatedCredential.passwordSalt,
-              }
-            : u
-        )
-      );
-    }
+  const handleLoginSuccess = (user: AppUser) => {
     setAccessBanner(null);
     setAuthenticatedUserId(user.id);
     setCurrentTab('admin');
+  };
+
+  const handleFirstRunAdminSetup = (payload: {
+    name: string;
+    email: string;
+    passwordHash: string;
+    passwordSalt: string;
+  }): AppUser => {
+    const existingOwner = users.find((u) => u.role === 'owner');
+    if (existingOwner && existingOwner.passwordHash) {
+      return existingOwner;
+    }
+
+    const updatedOwner: AppUser = existingOwner
+      ? {
+          ...existingOwner,
+          name: payload.name,
+          email: payload.email,
+          passwordHash: payload.passwordHash,
+          passwordSalt: payload.passwordSalt,
+          status: 'active',
+          passwordResetRequestedAt: null,
+        }
+      : {
+          id: `usr-${Date.now()}`,
+          name: payload.name,
+          email: payload.email,
+          role: 'owner',
+          avatar:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          department: 'Dirección General',
+          status: 'active',
+          subscriptionExpiresAt: null,
+          passwordHash: payload.passwordHash,
+          passwordSalt: payload.passwordSalt,
+        };
+
+    setUsers((prev) =>
+      existingOwner
+        ? prev.map((u) => (u.id === existingOwner.id ? updatedOwner : u))
+        : [updatedOwner, ...prev]
+    );
+    return updatedOwner;
+  };
+
+  const handleRegisterAccount = (payload: {
+    kind: 'subscribe' | 'request';
+    name: string;
+    email: string;
+    department: string;
+    requestedRole: string;
+    planId?: SubscriptionState['planId'];
+    billingCycle?: BillingCycle;
+    note?: string;
+    passwordHash: string;
+    passwordSalt: string;
+  }): { ok: boolean; user?: AppUser; message: string } => {
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const exists = users.some(
+      (u) => u.email.trim().toLowerCase() === normalizedEmail
+    );
+    if (exists) {
+      return {
+        ok: false,
+        message:
+          'No fue posible completar el registro con ese correo. Si ya tienes cuenta, inicia sesión o recupera tu clave.',
+      };
+    }
+
+    const safeRole =
+      payload.requestedRole === 'owner' || payload.requestedRole === 'admin'
+        ? 'creator'
+        : payload.requestedRole;
+
+    const now = new Date();
+    const periodEnd = new Date(now);
+    if (payload.billingCycle === 'annual') {
+      periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+    } else {
+      periodEnd.setMonth(periodEnd.getMonth() + 1);
+    }
+
+    const isSubscription = payload.kind === 'subscribe';
+    const newUser: AppUser = {
+      id: `usr-${Date.now()}`,
+      name: payload.name,
+      email: normalizedEmail,
+      role: isSubscription ? 'creator' : safeRole,
+      avatar:
+        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      department: payload.department,
+      status: isSubscription ? 'active' : 'inactive',
+      pendingApproval: !isSubscription,
+      requestedRole: safeRole,
+      requestedPlanId: payload.planId,
+      accountNote: payload.note,
+      subscriptionExpiresAt: periodEnd.toISOString(),
+      passwordHash: payload.passwordHash,
+      passwordSalt: payload.passwordSalt,
+    };
+
+    setUsers((prev) => [...prev, newUser]);
+
+    if (isSubscription && payload.planId) {
+      setSubscription({
+        planId: payload.planId,
+        billingCycle: payload.billingCycle || 'monthly',
+        status: 'active',
+        currentPeriodEnd: periodEnd.toISOString(),
+        autoRenew: true,
+      });
+      return {
+        ok: true,
+        user: newUser,
+        message: 'Suscripción activada correctamente.',
+      };
+    }
+
+    return {
+      ok: true,
+      message:
+        'Solicitud enviada correctamente. El Superadmin revisará y activará tu cuenta corporativa.',
+    };
+  };
+
+  const handleRequestPasswordReset = (targetEmail: string) => {
+    const normalized = targetEmail.trim().toLowerCase();
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.email.trim().toLowerCase() === normalized
+          ? { ...u, passwordResetRequestedAt: new Date().toISOString() }
+          : u
+      )
+    );
+  };
+
+  const handleCompletePasswordReset = (
+    targetEmail: string,
+    passwordHash: string,
+    passwordSalt: string
+  ): boolean => {
+    const normalized = targetEmail.trim().toLowerCase();
+    const exists = users.some(
+      (u) => u.email.trim().toLowerCase() === normalized
+    );
+    if (!exists) return false;
+
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.email.trim().toLowerCase() === normalized
+          ? {
+              ...u,
+              passwordHash,
+              passwordSalt,
+              passwordResetRequestedAt: null,
+            }
+          : u
+      )
+    );
+    return true;
   };
 
   const handleLogout = () => {
@@ -620,14 +764,17 @@ export default function App() {
     });
   };
 
-  // Show Login screen for all users when unauthenticated
+  // Show Confidential Login screen for all users when unauthenticated
   if (!activeUser) {
     return (
       <LoginView
         users={users}
         roles={roles}
-        globalSubscription={subscription}
         onLoginSuccess={handleLoginSuccess}
+        onFirstRunAdminSetup={handleFirstRunAdminSetup}
+        onRegisterAccount={handleRegisterAccount}
+        onRequestPasswordReset={handleRequestPasswordReset}
+        onCompletePasswordReset={handleCompletePasswordReset}
       />
     );
   }

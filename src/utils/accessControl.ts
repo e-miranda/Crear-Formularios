@@ -92,13 +92,16 @@ export function evaluateUserLockStatus(
   }
 
   if (user.status === 'blocked' || user.status === 'inactive') {
+    const isPending = user.status === 'inactive' && user.pendingApproval;
     return {
       isLocked: true,
       reason: user.lockReason || 'manual',
       detail:
         user.lockReason === 'subscription_expired'
           ? 'Tu cuenta está bloqueada porque finalizó el tiempo de suscripción.'
-          : 'Tu acceso ha sido bloqueado por el Superadmin.',
+          : isPending
+          ? 'Tu solicitud de cuenta está pendiente de aprobación por el Superadmin.'
+          : 'Tu acceso ha sido restringido o desactivado por el Superadmin.',
     };
   }
 

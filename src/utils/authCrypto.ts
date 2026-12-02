@@ -43,3 +43,31 @@ export async function verifyPasswordHash(
   }
   return diff === 0;
 }
+
+export function generateRecoveryCode(): string {
+  const arr = new Uint32Array(1);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(arr);
+  } else {
+    arr[0] = Math.floor(Math.random() * 900000) + 100000;
+  }
+  const code = (arr[0] % 900000) + 100000;
+  return String(code);
+}
+
+export function generateSecurePassword(length = 12): string {
+  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+  const arr = new Uint32Array(length);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < length; i++) {
+      arr[i] = Math.floor(Math.random() * charset.length);
+    }
+  }
+  let result = '';
+  for (let i = 0; i < length; i++) {
+    result += charset[arr[i] % charset.length];
+  }
+  return result;
+}

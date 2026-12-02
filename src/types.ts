@@ -120,6 +120,11 @@ export interface AppUser {
   customPermissions?: string[] | null;
   passwordHash?: string | null;
   passwordSalt?: string | null;
+  pendingApproval?: boolean;
+  requestedRole?: string;
+  requestedPlanId?: SubscriptionPlanId;
+  accountNote?: string;
+  passwordResetRequestedAt?: string | null;
 }
 
 export type SubscriptionPlanId = 'starter' | 'pro' | 'business' | 'enterprise';

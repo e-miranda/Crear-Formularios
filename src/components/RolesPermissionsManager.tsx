@@ -16,10 +16,22 @@ import {
   Clock,
   CalendarOff,
   SlidersHorizontal,
+  KeyRound,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  Copy,
+  CheckCircle2,
+  UserCheck,
 } from 'lucide-react';
 import { AppUser, RoleDefinition, SubscriptionState } from '../types';
 import { ALL_PERMISSIONS } from '../mockData';
 import { evaluateUserLockStatus, getEffectivePermissions } from '../utils/accessControl';
+import {
+  generateSaltHex,
+  generateSecurePassword,
+  hashPasswordWithSalt,
+} from '../utils/authCrypto';
 
 interface RolesPermissionsManagerProps {
   roles: RoleDefinition[];
@@ -58,11 +70,24 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
   const [accessModalUser, setAccessModalUser] = useState<AppUser | null>(null);
   const [customPermsDraft, setCustomPermsDraft] = useState<string[] | null>(null);
 
+  const [passwordModalUser, setPasswordModalUser] = useState<AppUser | null>(null);
+  const [pwdInput, setPwdInput] = useState('');
+  const [pwdConfirmInput, setPwdConfirmInput] = useState('');
+  const [showPwdInput, setShowPwdInput] = useState(false);
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [pwdCopied, setPwdCopied] = useState(false);
+
+  const [userModalPwd, setUserModalPwd] = useState('');
+  const [userModalPwdConfirm, setUserModalPwdConfirm] = useState('');
+  const [userModalShowPwd, setUserModalShowPwd] = useState(false);
+  const [userModalError, setUserModalError] = useState<string | null>(null);
+
+  const isSuperadmin = currentUser.role === 'owner';
   const canManageRoles =
-    currentUser.role === 'owner' ||
+    isSuperadmin ||
     getEffectivePermissions(currentUser, roles).includes('roles.manage');
   const canManageUsers =
-    currentUser.role === 'owner' ||
+    isSuperadmin ||
     getEffectivePermissions(currentUser, roles).includes('users.manage');
 
   const groupedPermissions = ALL_PERMISSIONS.reduce((acc, p) => {
@@ -87,6 +112,10 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
 
   const openNewUserModal = () => {
     setIsNewUser(true);
+    setUserModalPwd('');
+    setUserModalPwdConfirm('');
+    setUserModalShowPwd(false);
+    setUserModalError(null);
     setEditingUser({
       id: `usr-${Date.now()}`,
       name: '',
@@ -96,6 +125,50 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
       department: 'Operaciones',
       status: 'active',
       subscriptionExpiresAt: '2027-06-30T23:59:59Z',
+    });
+  };
+
+  const openPasswordModal = (user: AppUser) => {
+    setPasswordModalUser(user);
+    setPwdInput('');
+    setPwdConfirmInput('');
+    setShowPwdInput(false);
+    setPwdError(null);
+    setPwdCopied(false);
+  };
+
+  const handleSaveUserPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordModalUser) return;
+    setPwdError(null);
+
+    if (pwdInput.length < 6) {
+      setPwdError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (pwdInput !== pwdConfirmInput) {
+      setPwdError('Las contraseñas ingresadas no coinciden.');
+      return;
+    }
+
+    const salt = generateSaltHex();
+    const hash = await hashPasswordWithSalt(pwdInput, salt);
+    onSaveUser({
+      ...passwordModalUser,
+      passwordHash: hash,
+      passwordSalt: salt,
+      passwordResetRequestedAt: null,
+    });
+    setPasswordModalUser(null);
+  };
+
+  const handleApprovePendingUser = (user: AppUser) => {
+    onSaveUser({
+      ...user,
+      status: 'active',
+      pendingApproval: false,
+      lockReason: undefined,
+      role: user.requestedRole && user.requestedRole !== 'owner' ? user.requestedRole : user.role,
     });
   };
 
@@ -306,10 +379,31 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                             className="w-8 h-8 rounded-full object-cover border border-blue-200"
                           />
                           <div>
-                            <div className="font-bold text-slate-900">{user.name}</div>
+                            <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                              <span>{user.name}</span>
+                              {user.passwordHash ? (
+                                <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                  Clave activa
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.2 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">
+                                  Sin clave
+                                </span>
+                              )}
+                              {user.passwordResetRequestedAt && (
+                                <span className="px-1.5 py-0.2 rounded bg-blue-600 text-white text-[10px] font-bold">
+                                  Solicitó recuperación
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[11px] text-slate-500">
                               {user.email} • {user.department}
                             </div>
+                            {user.accountNote && (
+                              <div className="text-[10px] text-blue-700 mt-0.5">
+                                Nota: {user.accountNote}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -343,7 +437,12 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                       </td>
 
                       <td className="py-3 px-4">
-                        {lockEval.isLocked ? (
+                        {user.status === 'inactive' && user.pendingApproval ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold">
+                            <Clock className="w-2.5 h-2.5" />
+                            Solicitud Pendiente
+                          </span>
+                        ) : lockEval.isLocked ? (
                           <div className="space-y-0.5">
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
                               <Lock className="w-2.5 h-2.5" />
@@ -398,50 +497,75 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                       </td>
 
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        {canManageUsers && user.role !== 'owner' && (
-                          <div className="inline-flex items-center gap-1">
-                            {lockEval.isLocked ? (
-                              <button
-                                onClick={() => handleUnblockUser(user)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
-                              >
-                                <Unlock className="w-3 h-3" />
-                                Desbloquear
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => openBlockModal(user)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold"
-                              >
-                                <Lock className="w-3 h-3" />
-                                Bloquear / Expirar
-                              </button>
-                            )}
-
+                        <div className="inline-flex items-center gap-1">
+                          {(isSuperadmin || (canManageUsers && user.role !== 'owner')) && (
                             <button
-                              onClick={() => {
-                                setIsNewUser(false);
-                                setEditingUser(user);
-                              }}
-                              className="p-1.5 rounded text-blue-600 hover:bg-blue-50"
-                              title="Editar usuario"
+                              onClick={() => openPasswordModal(user)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold"
+                              title="Establecer o cambiar contraseña"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <KeyRound className="w-3 h-3" />
+                              <span>Clave</span>
                             </button>
+                          )}
 
-                            <button
-                              onClick={() => {
-                                if (confirm(`¿Eliminar a ${user.name}?`)) {
-                                  onDeleteUser(user.id);
-                                }
-                              }}
-                              className="p-1.5 rounded text-red-600 hover:bg-red-50"
-                              title="Eliminar usuario"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
+                          {canManageUsers && user.role !== 'owner' && (
+                            <>
+                              {user.status === 'inactive' && user.pendingApproval ? (
+                                <button
+                                  onClick={() => handleApprovePendingUser(user)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                                >
+                                  <UserCheck className="w-3 h-3" />
+                                  Aprobar
+                                </button>
+                              ) : lockEval.isLocked ? (
+                                <button
+                                  onClick={() => handleUnblockUser(user)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                                >
+                                  <Unlock className="w-3 h-3" />
+                                  Desbloquear
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => openBlockModal(user)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold"
+                                >
+                                  <Lock className="w-3 h-3" />
+                                  Bloquear
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => {
+                                  setIsNewUser(false);
+                                  setUserModalPwd('');
+                                  setUserModalPwdConfirm('');
+                                  setUserModalShowPwd(false);
+                                  setUserModalError(null);
+                                  setEditingUser(user);
+                                }}
+                                className="p-1.5 rounded text-blue-600 hover:bg-blue-50"
+                                title="Editar usuario"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                onClick={() => {
+                                  if (confirm(`¿Eliminar a ${user.name}?`)) {
+                                    onDeleteUser(user.id);
+                                  }
+                                }}
+                                className="p-1.5 rounded text-red-600 hover:bg-red-50"
+                                title="Eliminar usuario"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -798,10 +922,10 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
         </div>
       )}
 
-      {/* EDIT / CREATE USER MODAL */}
+      {/* EDIT / CREATE USER MODAL (with password assignment) */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-md overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-md overflow-hidden my-6">
             <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <h3 className="text-sm font-extrabold">
                 {isNewUser ? 'Crear Nuevo Usuario' : 'Editar Usuario'}
@@ -812,13 +936,41 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                onSaveUser(editingUser);
+                setUserModalError(null);
+
+                let nextUser: AppUser = { ...editingUser };
+                if (userModalPwd.trim().length > 0) {
+                  if (userModalPwd.length < 6) {
+                    setUserModalError('La contraseña debe tener al menos 6 caracteres.');
+                    return;
+                  }
+                  if (userModalPwd !== userModalPwdConfirm) {
+                    setUserModalError('Las contraseñas ingresadas no coinciden.');
+                    return;
+                  }
+                  const salt = generateSaltHex();
+                  const hash = await hashPasswordWithSalt(userModalPwd, salt);
+                  nextUser = {
+                    ...nextUser,
+                    passwordHash: hash,
+                    passwordSalt: salt,
+                    passwordResetRequestedAt: null,
+                  };
+                }
+
+                onSaveUser(nextUser);
                 setEditingUser(null);
               }}
               className="p-6 space-y-3 text-xs"
             >
+              {userModalError && (
+                <div className="p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-800 font-bold">
+                  {userModalError}
+                </div>
+              )}
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Nombre Completo</label>
                 <input
@@ -883,7 +1035,49 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   className="w-full px-3 py-2 border border-blue-200 rounded-md"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-3">
+
+              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-blue-950 flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-blue-600" />
+                    <span>
+                      {isNewUser
+                        ? 'Establecer Contraseña Inicial (opcional)'
+                        : 'Cambiar Contraseña (opcional)'}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setUserModalShowPwd(!userModalShowPwd)}
+                    className="text-[11px] font-bold text-blue-700 hover:underline flex items-center gap-1"
+                  >
+                    {userModalShowPwd ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    <span>{userModalShowPwd ? 'Ocultar' : 'Ver'}</span>
+                  </button>
+                </div>
+                <input
+                  type={userModalShowPwd ? 'text' : 'password'}
+                  value={userModalPwd}
+                  onChange={(e) => setUserModalPwd(e.target.value)}
+                  placeholder={
+                    isNewUser
+                      ? 'Mínimo 6 caracteres'
+                      : 'Dejar vacío para conservar clave actual'
+                  }
+                  className="w-full px-3 py-1.5 border border-blue-200 rounded-md bg-white"
+                />
+                {userModalPwd.length > 0 && (
+                  <input
+                    type={userModalShowPwd ? 'text' : 'password'}
+                    value={userModalPwdConfirm}
+                    onChange={(e) => setUserModalPwdConfirm(e.target.value)}
+                    placeholder="Confirmar contraseña"
+                    className="w-full px-3 py-1.5 border border-blue-200 rounded-md bg-white"
+                  />
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
@@ -896,6 +1090,144 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   className="px-4 py-2 rounded-md bg-emerald-600 text-white font-bold"
                 >
                   Guardar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DEDICATED SUPERADMIN PASSWORD MODAL */}
+      {passwordModalUser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-md overflow-hidden">
+            <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4" />
+                <h3 className="text-sm font-extrabold">
+                  Establecer / Cambiar Contraseña
+                </h3>
+              </div>
+              <button
+                onClick={() => setPasswordModalUser(null)}
+                className="p-1 rounded hover:bg-blue-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveUserPassword} className="p-6 space-y-4 text-xs">
+              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 flex items-center gap-3">
+                <img
+                  src={passwordModalUser.avatar}
+                  alt={passwordModalUser.name}
+                  className="w-9 h-9 rounded-full object-cover border border-blue-300"
+                />
+                <div>
+                  <div className="font-bold text-slate-900">{passwordModalUser.name}</div>
+                  <div className="text-[11px] text-slate-600">{passwordModalUser.email}</div>
+                </div>
+              </div>
+
+              {pwdError && (
+                <div className="p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-800 font-bold">
+                  {pwdError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const generated = generateSecurePassword(12);
+                    setPwdInput(generated);
+                    setPwdConfirmInput(generated);
+                    setShowPwdInput(true);
+                    setPwdCopied(false);
+                    setPwdError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-800 font-bold"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Generar Clave Segura</span>
+                </button>
+
+                {pwdInput.length >= 6 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(pwdInput);
+                      setPwdCopied(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold"
+                  >
+                    {pwdCopied ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Copiada</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copiar Clave</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Nueva Contraseña (mín. 6 caracteres)
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPwdInput ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={pwdInput}
+                    onChange={(e) => setPwdInput(e.target.value)}
+                    placeholder="Ingresa o genera la contraseña"
+                    className="w-full pl-3 pr-9 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwdInput(!showPwdInput)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-blue-600"
+                  >
+                    {showPwdInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Confirmar Contraseña
+                </label>
+                <input
+                  type={showPwdInput ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={pwdConfirmInput}
+                  onChange={(e) => setPwdConfirmInput(e.target.value)}
+                  placeholder="Repite la contraseña"
+                  className="w-full px-3 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPasswordModalUser(null)}
+                  className="px-4 py-2 rounded-md border border-slate-300 font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                >
+                  Guardar Contraseña
                 </button>
               </div>
             </form>
