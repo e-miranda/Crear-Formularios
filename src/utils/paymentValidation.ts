@@ -1,68 +1,34 @@
 import { CardBrand, USPaymentMethodType } from '../types';
 
-/**
- * Detects US credit/debit card network based on BIN / IIN prefix.
- */
 export function detectCardBrand(rawNumber: string): CardBrand {
   const digits = rawNumber.replace(/\D/g, '');
   if (!digits) return 'unknown';
-
-  // Visa: starts with 4
   if (/^4/.test(digits)) return 'visa';
-
-  // American Express: starts with 34 or 37
+  if (/^(5[1-5]|2(2[2-9][1-9]|2[3-9]|[3-6]|7[0-1]|720))/.test(digits)) return 'mastercard';
   if (/^3[47]/.test(digits)) return 'amex';
-
-  // Mastercard: 51-55 or 2221-2720
-  if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(digits)) {
-    return 'mastercard';
-  }
-
-  // Discover: 6011, 65, 644-649, 622126-622925
-  if (/^(6011|65|64[4-9]|622)/.test(digits)) {
-    return 'discover';
-  }
-
+  if (/^(6011|65|64[4-9]|622(12[6-9]|1[3-9]\d|[2-8]\d\d|9[01]\d|92[0-5]))/.test(digits)) return 'discover';
   return 'unknown';
 }
 
-/**
- * Formats a card number with proper spacing (4-6-5 for Amex, 4-4-4-4 for others).
- */
-export function formatCardNumber(rawNumber: string): string {
-  const digits = rawNumber.replace(/\D/g, '');
+export function formatCardNumber(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 16);
   const brand = detectCardBrand(digits);
-
   if (brand === 'amex') {
-    const trimmed = digits.slice(0, 15);
-    const p1 = trimmed.slice(0, 4);
-    const p2 = trimmed.slice(4, 10);
-    const p3 = trimmed.slice(10, 15);
+    const p1 = digits.slice(0, 4);
+    const p2 = digits.slice(4, 10);
+    const p3 = digits.slice(10, 15);
     return [p1, p2, p3].filter(Boolean).join(' ');
   }
-
-  const trimmed = digits.slice(0, 16);
-  return trimmed.replace(/(\d{4})(?=\d)/g, '$1 ');
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
 }
 
-/**
- * Luhn algorithm check for credit/debit card numbers.
- */
-export function isValidLuhn(rawNumber: string): boolean {
+export function validateLuhn(rawNumber: string): boolean {
   const digits = rawNumber.replace(/\D/g, '');
-  const brand = detectCardBrand(digits);
-
-  if (brand === 'amex') {
-    if (digits.length !== 15) return false;
-  } else if (digits.length < 13 || digits.length > 19) {
-    return false;
-  }
-
+  if (digits.length < 13 || digits.length > 16) return false;
   let sum = 0;
   let shouldDouble = false;
   for (let i = digits.length - 1; i >= 0; i--) {
     let digit = parseInt(digits[i], 10);
-    if (Number.isNaN(digit)) return false;
     if (shouldDouble) {
       digit *= 2;
       if (digit > 9) digit -= 9;
@@ -73,76 +39,30 @@ export function isValidLuhn(rawNumber: string): boolean {
   return sum % 10 === 0;
 }
 
-/**
- * Formats MM/YY expiration input.
- */
-export function formatExpiry(rawExpiry: string): string {
-  const digits = rawExpiry.replace(/\D/g, '').slice(0, 4);
-  if (digits.length >= 3) {
-    return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  }
-  return digits;
-}
-
-/**
- * Validates MM/YY expiration date against current date.
- */
-export function isValidExpiry(expiry: string): { valid: boolean; month: string; year: string } {
-  const match = expiry.match(/^(\d{2})\/(\d{2})$/);
-  if (!match) return { valid: false, month: '', year: '' };
-
-  const month = parseInt(match[1], 10);
-  const year = parseInt(match[2], 10);
-
-  if (month < 1 || month > 12) return { valid: false, month: '', year: '' };
-
+export function validateCardExpiry(monthStr: string, yearStr: string): boolean {
+  const mm = parseInt(monthStr, 10);
+  const yy = parseInt(yearStr, 10);
+  if (Number.isNaN(mm) || Number.isNaN(yy) || mm < 1 || mm > 12) return false;
+  const fullYear = yy < 100 ? 2000 + yy : yy;
   const now = new Date();
-  const currentYear = now.getFullYear() % 100;
+  const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
-
-  if (year < currentYear || (year === currentYear && month < currentMonth)) {
-    return { valid: false, month: '', year: '' };
-  }
-
-  return { valid: true, month: match[1], year: match[2] };
+  return fullYear > currentYear || (fullYear === currentYear && mm >= currentMonth);
 }
 
-/**
- * Validates US ABA 9-digit bank routing number using the official checksum.
- */
-export function isValidUSRoutingNumber(routing: string): boolean {
-  const digits = routing.replace(/\D/g, '');
-  if (digits.length !== 9) return false;
-
-  const d = digits.split('').map((n) => parseInt(n, 10));
+export function validateUSRoutingNumber(routing: string): boolean {
+  const d = routing.replace(/\D/g, '');
+  if (d.length !== 9) return false;
+  const n = d.split('').map(Number);
   const checksum =
-    3 * (d[0] + d[3] + d[6]) +
-    7 * (d[1] + d[4] + d[7]) +
-    (d[2] + d[5] + d[8]);
-
-  return checksum !== 0 && checksum % 10 === 0;
+    3 * (n[0] + n[3] + n[6]) +
+    7 * (n[1] + n[4] + n[7]) +
+    1 * (n[2] + n[5] + n[8]);
+  return checksum % 10 === 0;
 }
 
-/**
- * Validates US 5-digit or ZIP+4 postal code.
- */
-export function isValidUSZip(zip: string): boolean {
+export function validateUSZip(zip: string): boolean {
   return /^\d{5}(-\d{4})?$/.test(zip.trim());
-}
-
-export function getCardBrandDisplayName(brand?: CardBrand): string {
-  switch (brand) {
-    case 'visa':
-      return 'Visa';
-    case 'mastercard':
-      return 'Mastercard';
-    case 'amex':
-      return 'American Express';
-    case 'discover':
-      return 'Discover';
-    default:
-      return 'Tarjeta';
-  }
 }
 
 export function getUSPaymentMethodLabel(type: USPaymentMethodType): string {
@@ -150,11 +70,11 @@ export function getUSPaymentMethodLabel(type: USPaymentMethodType): string {
     case 'card':
       return 'Tarjeta (Visa / MC / Amex / Discover)';
     case 'ach':
-      return 'ACH Direct Debit (Banco USA)';
+      return 'Cuenta Bancaria ACH (EE. UU.)';
     case 'qr_pay':
-      return 'Pago con Código QR (Zelle / FedNow / PayPal QR)';
+      return 'Pago con Código QR';
     case 'bank_transfer':
-      return 'Abono / Depósito a Cuenta Bancaria';
+      return 'Abono / Depósito Bancario';
     case 'apple_pay':
       return 'Apple Pay';
     case 'google_pay':
@@ -165,5 +85,7 @@ export function getUSPaymentMethodLabel(type: USPaymentMethodType): string {
       return 'Venmo';
     case 'cash_app':
       return 'Cash App Pay';
+    default:
+      return type;
   }
 }

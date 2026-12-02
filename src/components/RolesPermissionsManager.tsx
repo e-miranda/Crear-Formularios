@@ -13,11 +13,9 @@ import {
   X,
   Check,
   UserPlus,
-  ArrowRight,
   Clock,
   CalendarOff,
   SlidersHorizontal,
-  AlertTriangle,
 } from 'lucide-react';
 import { AppUser, RoleDefinition, SubscriptionState } from '../types';
 import { ALL_PERMISSIONS } from '../mockData';
@@ -44,181 +42,105 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
   onSaveUser,
   onDeleteUser,
 }) => {
-  const [activeSubtab, setActiveSubtab] = useState<'roles' | 'matrix' | 'users'>('users');
-  const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id || 'owner');
+  const [activeSubtab, setActiveSubtab] = useState<'users' | 'roles' | 'matrix'>('users');
 
-  // Role Edit/Create Modal
   const [editingRole, setEditingRole] = useState<RoleDefinition | null>(null);
   const [isNewRole, setIsNewRole] = useState(false);
 
-  // User Edit/Create Modal
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [isNewUser, setIsNewUser] = useState(false);
 
-  // User Block / Time-Limited / Subscription Expiration Modal
   const [blockingUser, setBlockingUser] = useState<AppUser | null>(null);
   const [blockMode, setBlockMode] = useState<'temp_timeout' | 'subscription_expired' | 'manual'>('temp_timeout');
-  const [tempDurationMinutes, setTempDurationMinutes] = useState<number>(60);
-  const [customBlockedUntil, setCustomBlockedUntil] = useState<string>('');
-  const [subscriptionExpDate, setSubscriptionExpDate] = useState<string>('');
+  const [blockUntilInput, setBlockUntilInput] = useState('');
+  const [subExpireInput, setSubExpireInput] = useState('');
 
-  // Per-User Custom Access Modal (Superadmin quick access control)
   const [accessModalUser, setAccessModalUser] = useState<AppUser | null>(null);
-  const [userCustomPerms, setUserCustomPerms] = useState<string[]>([]);
-  const [useCustomMode, setUseCustomMode] = useState<boolean>(false);
+  const [customPermsDraft, setCustomPermsDraft] = useState<string[] | null>(null);
 
-  const isSuperadmin = currentUser.role === 'owner';
-  const canManageRoles = isSuperadmin || getEffectivePermissions(currentUser, roles).includes('roles.manage');
+  const canManageRoles =
+    currentUser.role === 'owner' ||
+    getEffectivePermissions(currentUser, roles).includes('roles.manage');
+  const canManageUsers =
+    currentUser.role === 'owner' ||
+    getEffectivePermissions(currentUser, roles).includes('users.manage');
 
-  const selectedRole = roles.find((r) => r.id === selectedRoleId) || roles[0];
-  const categories = Array.from(new Set(ALL_PERMISSIONS.map((p) => p.category)));
+  const groupedPermissions = ALL_PERMISSIONS.reduce((acc, p) => {
+    if (!acc[p.category]) acc[p.category] = [];
+    acc[p.category].push(p);
+    return acc;
+  }, {} as Record<string, typeof ALL_PERMISSIONS>);
 
-  // Handlers for Role CRUD
-  const handleOpenNewRole = () => {
-    const newRole: RoleDefinition = {
-      id: `role-custom-${Date.now()}`,
-      name: 'Nuevo Rol Personalizado',
-      description: 'Describe las responsabilidades y alcance de este rol...',
-      badgeBg: 'bg-blue-600',
-      badgeText: 'text-white',
-      badgeBorder: 'border-blue-700',
+  const openNewRoleModal = () => {
+    setIsNewRole(true);
+    setEditingRole({
+      id: `role-${Date.now()}`,
+      name: '',
+      description: '',
+      badgeBg: 'bg-blue-50',
+      badgeText: 'text-blue-700',
+      badgeBorder: 'border-blue-300',
       isSystem: false,
       permissions: ['forms.view'],
-    };
-    setEditingRole(newRole);
-    setIsNewRole(true);
-  };
-
-  const handleOpenEditRole = (role: RoleDefinition) => {
-    setEditingRole({ ...role });
-    setIsNewRole(false);
-  };
-
-  const handleSaveRoleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingRole) return;
-    onSaveRole(editingRole);
-    setSelectedRoleId(editingRole.id);
-    setEditingRole(null);
-  };
-
-  // Handlers for Permission Toggling in the matrix
-  const handleTogglePermission = (roleId: string, permKey: string) => {
-    const target = roles.find((r) => r.id === roleId);
-    if (!target) return;
-    if (target.id === 'owner' && target.permissions.includes(permKey)) {
-      alert('El rol Superadmin debe mantener todos los privilegios del sistema.');
-      return;
-    }
-
-    const hasPerm = target.permissions.includes(permKey);
-    const updatedPermissions = hasPerm
-      ? target.permissions.filter((p) => p !== permKey)
-      : [...target.permissions, permKey];
-
-    onSaveRole({
-      ...target,
-      permissions: updatedPermissions,
     });
   };
 
-  const handleToggleCategoryForRole = (roleId: string, category: string) => {
-    const target = roles.find((r) => r.id === roleId);
-    if (!target || target.id === 'owner') return;
-
-    const catPerms = ALL_PERMISSIONS.filter((p) => p.category === category).map((p) => p.key);
-    const allActive = catPerms.every((k) => target.permissions.includes(k));
-
-    const newPerms = allActive
-      ? target.permissions.filter((k) => !catPerms.includes(k))
-      : Array.from(new Set([...target.permissions, ...catPerms]));
-
-    onSaveRole({
-      ...target,
-      permissions: newPerms,
-    });
-  };
-
-  // Handlers for User CRUD
-  const handleOpenNewUser = () => {
-    const defaultExp = new Date();
-    defaultExp.setDate(defaultExp.getDate() + 30);
-    const newUser: AppUser = {
+  const openNewUserModal = () => {
+    setIsNewUser(true);
+    setEditingUser({
       id: `usr-${Date.now()}`,
       name: '',
       email: '',
-      department: 'Operaciones',
       role: 'user',
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      department: 'Operaciones',
       status: 'active',
-      subscriptionExpiresAt: defaultExp.toISOString(),
-      avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
-    };
-    setEditingUser(newUser);
-    setIsNewUser(true);
+      subscriptionExpiresAt: '2027-06-30T23:59:59Z',
+    });
   };
 
-  const handleOpenEditUser = (user: AppUser) => {
-    setEditingUser({ ...user });
-    setIsNewUser(false);
-  };
-
-  const handleSaveUserSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingUser || !editingUser.name || !editingUser.email) {
-      alert('Por favor completa el nombre y correo del usuario.');
-      return;
-    }
-    onSaveUser(editingUser);
-    setEditingUser(null);
-  };
-
-  // Open Block / Time-Limited / Subscription Modal
-  const handleOpenBlockModal = (user: AppUser) => {
-    if (user.role === 'owner') {
-      alert('No se puede bloquear al usuario Superadmin.');
-      return;
-    }
+  const openBlockModal = (user: AppUser) => {
     setBlockingUser(user);
-    setBlockMode('temp_timeout');
-    setTempDurationMinutes(60);
-
-    const in24h = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    setCustomBlockedUntil(in24h.toISOString().slice(0, 16));
-
-    const curExp = user.subscriptionExpiresAt
-      ? new Date(user.subscriptionExpiresAt)
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    setSubscriptionExpDate(curExp.toISOString().slice(0, 16));
+    setBlockMode(user.lockReason || 'temp_timeout');
+    const in1h = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16);
+    setBlockUntilInput(
+      user.blockedUntil ? new Date(user.blockedUntil).toISOString().slice(0, 16) : in1h
+    );
+    setSubExpireInput(
+      user.subscriptionExpiresAt
+        ? new Date(user.subscriptionExpiresAt).toISOString().slice(0, 16)
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16)
+    );
   };
 
-  const handleApplyBlock = (e: React.FormEvent) => {
+  const applyPresetTimeout = (minutes: number) => {
+    const target = new Date(Date.now() + minutes * 60 * 1000);
+    setBlockMode('temp_timeout');
+    setBlockUntilInput(target.toISOString().slice(0, 16));
+  };
+
+  const handleSaveBlock = (e: React.FormEvent) => {
     e.preventDefault();
     if (!blockingUser) return;
+    if (blockingUser.role === 'owner') return;
 
     if (blockMode === 'temp_timeout') {
-      let untilIso: string;
-      if (tempDurationMinutes === -1 && customBlockedUntil) {
-        untilIso = new Date(customBlockedUntil).toISOString();
-      } else {
-        untilIso = new Date(Date.now() + tempDurationMinutes * 60 * 1000).toISOString();
-      }
+      const iso = blockUntilInput ? new Date(blockUntilInput).toISOString() : new Date(Date.now() + 3600000).toISOString();
       onSaveUser({
         ...blockingUser,
         status: 'blocked',
         lockReason: 'temp_timeout',
-        blockedUntil: untilIso,
+        blockedUntil: iso,
       });
     } else if (blockMode === 'subscription_expired') {
-      const expIso = subscriptionExpDate
-        ? new Date(subscriptionExpDate).toISOString()
-        : new Date(Date.now() - 60000).toISOString();
-      const isNowExpired = new Date(expIso).getTime() <= Date.now();
+      const iso = subExpireInput ? new Date(subExpireInput).toISOString() : new Date(Date.now() - 60000).toISOString();
+      const isPast = new Date(iso).getTime() <= Date.now();
       onSaveUser({
         ...blockingUser,
-        status: isNowExpired ? 'blocked' : 'active',
-        lockReason: isNowExpired ? 'subscription_expired' : undefined,
+        status: isPast ? 'blocked' : 'active',
+        lockReason: isPast ? 'subscription_expired' : undefined,
+        subscriptionExpiresAt: iso,
         blockedUntil: null,
-        subscriptionExpiresAt: expIso,
       });
     } else {
       onSaveUser({
@@ -228,205 +150,178 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
         blockedUntil: null,
       });
     }
-
     setBlockingUser(null);
   };
 
   const handleUnblockUser = (user: AppUser) => {
-    const expTime = user.subscriptionExpiresAt ? new Date(user.subscriptionExpiresAt).getTime() : null;
-    const needsExtension = expTime !== null && expTime <= Date.now();
-    const newExp = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
+    const nextExp =
+      user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt).getTime() <= Date.now()
+        ? new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString()
+        : user.subscriptionExpiresAt;
     onSaveUser({
       ...user,
       status: 'active',
       lockReason: undefined,
       blockedUntil: null,
-      subscriptionExpiresAt: needsExtension ? newExp : user.subscriptionExpiresAt,
+      subscriptionExpiresAt: nextExp,
     });
   };
 
-  // Open Direct User Access Modal (Superadmin)
-  const handleOpenUserAccessModal = (user: AppUser) => {
+  const openDirectAccessModal = (user: AppUser) => {
     setAccessModalUser(user);
-    const hasCustom = Array.isArray(user.customPermissions);
-    setUseCustomMode(hasCustom);
-    setUserCustomPerms(getEffectivePermissions(user, roles));
+    setCustomPermsDraft(
+      Array.isArray(user.customPermissions)
+        ? [...user.customPermissions]
+        : null
+    );
   };
 
-  const handleSaveUserAccess = (e: React.FormEvent) => {
-    e.preventDefault();
+  const toggleDraftPerm = (permKey: string) => {
+    if (!accessModalUser) return;
+    const base =
+      customPermsDraft !== null
+        ? customPermsDraft
+        : getEffectivePermissions(accessModalUser, roles);
+    const next = base.includes(permKey)
+      ? base.filter((k) => k !== permKey)
+      : [...base, permKey];
+    setCustomPermsDraft(next);
+  };
+
+  const handleSaveDirectAccess = () => {
     if (!accessModalUser) return;
     onSaveUser({
       ...accessModalUser,
-      customPermissions: useCustomMode ? userCustomPerms : null,
+      customPermissions: customPermsDraft,
     });
     setAccessModalUser(null);
   };
 
-  const formatShortDate = (iso?: string | null) => {
-    if (!iso) return 'Sin vencimiento';
-    try {
-      return new Date(iso).toLocaleString('es-ES', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return iso;
-    }
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Header Banner - Vibrant Blue / Red / Green / White */}
-      <div className="bg-blue-700 text-white p-6 rounded-xl border border-blue-800 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-red-600 text-white border border-red-700 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
-                <Shield className="w-3.5 h-3.5" />
-                Control Superadmin & Seguridad RBAC
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              Control de Accesos, Roles y Bloqueo de Usuarios
-            </h1>
-            <p className="text-xs text-blue-100 max-w-3xl">
-              Limita estrictamente cada rol a sus módulos asignados, gestiona permisos individuales por usuario y configura bloqueos temporales o automáticos al terminar el tiempo de suscripción.
-            </p>
+      {/* Header Banner */}
+      <div className="bg-blue-700 text-white rounded-xl p-6 border-2 border-blue-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-red-600 border border-red-400 text-xs font-bold">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Administración de Accesos, Roles y Bloqueos</span>
           </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold">
+            Roles, Permisos Granulares y Bloqueo de Usuarios
+          </h1>
+          <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">
+            Superadmin tiene acceso a todos los CRUDs. Limita cada rol estrictamente a sus funciones, ajusta accesos directos por usuario y configura bloqueos temporales o por vencimiento de suscripción.
+          </p>
+        </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {canManageRoles && (
-              <button
-                onClick={handleOpenNewRole}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-blue-700 rounded-md text-xs font-bold hover:bg-blue-50 transition-colors border border-white"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Nuevo Rol</span>
-              </button>
-            )}
-
+        <div className="flex flex-wrap gap-2 shrink-0">
+          {canManageUsers && (
             <button
-              onClick={handleOpenNewUser}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 text-white rounded-md text-xs font-bold hover:bg-emerald-700 transition-colors border border-emerald-700"
+              onClick={openNewUserModal}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-bold border border-emerald-400"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Nuevo Usuario</span>
             </button>
-          </div>
+          )}
+          {canManageRoles && (
+            <button
+              onClick={openNewRoleModal}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-blue-50 text-blue-800 rounded-md text-xs font-bold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Nuevo Rol</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Navigation Subtabs */}
-      <div className="flex border-b border-slate-200 bg-white px-4 rounded-t-xl overflow-x-auto">
+      {/* Subtabs */}
+      <div className="flex border-b border-blue-200 bg-white rounded-t-xl px-4 pt-1 overflow-x-auto">
         <button
           onClick={() => setActiveSubtab('users')}
-          className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
+          className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeSubtab === 'users'
               ? 'border-blue-600 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-blue-700'
           }`}
         >
           <Users className="w-4 h-4" />
-          Usuarios, Accesos y Bloqueos ({users.length})
+          Usuarios, Accesos Directos y Bloqueos ({users.length})
         </button>
 
-        {canManageRoles && (
-          <>
-            <button
-              onClick={() => setActiveSubtab('roles')}
-              className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
-                activeSubtab === 'roles'
-                  ? 'border-red-600 text-red-600'
-                  : 'border-transparent text-slate-500 hover:text-red-600'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4" />
-              Roles del Sistema ({roles.length})
-            </button>
+        <button
+          onClick={() => setActiveSubtab('roles')}
+          className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeSubtab === 'roles'
+              ? 'border-red-600 text-red-700'
+              : 'border-transparent text-slate-500 hover:text-red-700'
+          }`}
+        >
+          <Shield className="w-4 h-4" />
+          Roles del Sistema ({roles.length})
+        </button>
 
-            <button
-              onClick={() => setActiveSubtab('matrix')}
-              className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap ${
-                activeSubtab === 'matrix'
-                  ? 'border-emerald-600 text-emerald-700'
-                  : 'border-transparent text-slate-500 hover:text-emerald-700'
-              }`}
-            >
-              <Lock className="w-4 h-4" />
-              Matriz de Permisos por Rol
-            </button>
-          </>
-        )}
+        <button
+          onClick={() => setActiveSubtab('matrix')}
+          className={`py-3 px-4 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap ${
+            activeSubtab === 'matrix'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-emerald-700'
+          }`}
+        >
+          <CheckSquare className="w-4 h-4" />
+          Matriz Comparativa de Permisos
+        </button>
       </div>
 
-      {/* Subtab 1: Users, Direct Access Control & Time-Limited / Subscription Locks */}
+      {/* SUBTAB 1: USERS */}
       {activeSubtab === 'users' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
-            <p className="text-xs text-slate-600">
-              Cambia roles al instante, personaliza permisos por usuario o aplica bloqueos por tiempo limitado y fin de suscripción.
-            </p>
-            <button
-              onClick={handleOpenNewUser}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 text-white rounded-md text-xs font-bold hover:bg-blue-700 transition-colors shrink-0"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Añadir Usuario</span>
-            </button>
-          </div>
+        <div className="bg-white rounded-xl border border-blue-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-4">Usuario</th>
+                  <th className="py-3 px-4">Rol Asignado</th>
+                  <th className="py-3 px-4">Estado / Bloqueo</th>
+                  <th className="py-3 px-4">Vigencia Suscripción</th>
+                  <th className="py-3 px-4">Accesos Directos</th>
+                  <th className="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {users.map((user) => {
+                  const uRole = roles.find((r) => r.id === user.role);
+                  const lockEval = evaluateUserLockStatus(user, globalSubscription);
+                  const effPerms = getEffectivePermissions(user, roles);
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-blue-50/70 border-b border-blue-200 text-blue-900 font-bold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4">Usuario</th>
-                    <th className="py-3 px-4">Rol Asignado</th>
-                    <th className="py-3 px-4">Permisos Efectivos</th>
-                    <th className="py-3 px-4">Estado / Bloqueo</th>
-                    <th className="py-3 px-4">Fin de Suscripción</th>
-                    <th className="py-3 px-4 text-right">Control Superadmin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {users.map((u) => {
-                    const lockEval = evaluateUserLockStatus(u, globalSubscription);
-                    const effPerms = getEffectivePermissions(u, roles);
-                    const hasCustomPerms = Array.isArray(u.customPermissions);
-
-                    return (
-                      <tr key={u.id} className="hover:bg-blue-50/30 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={u.avatar}
-                              alt={u.name}
-                              className={`w-8 h-8 rounded-full object-cover border-2 ${
-                                lockEval.isLocked ? 'border-red-500 grayscale' : 'border-emerald-500'
-                              }`}
-                            />
-                            <div>
-                              <div className="font-bold text-slate-900">{u.name}</div>
-                              <div className="text-slate-500 text-[11px]">
-                                {u.department} • {u.email}
-                              </div>
+                  return (
+                    <tr key={user.id} className="hover:bg-blue-50/30">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={user.avatar}
+                            alt={user.name}
+                            className="w-8 h-8 rounded-full object-cover border border-blue-200"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900">{user.name}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {user.email} • {user.department}
                             </div>
                           </div>
-                        </td>
+                        </div>
+                      </td>
 
-                        <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
+                        {canManageUsers && user.role !== 'owner' ? (
                           <select
-                            value={u.role}
-                            disabled={u.role === 'owner' && !isSuperadmin}
-                            onChange={(e) => {
-                              onSaveUser({ ...u, role: e.target.value, customPermissions: null });
-                            }}
-                            className="text-xs font-bold px-2.5 py-1.5 bg-white border border-blue-300 rounded text-slate-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+                            value={user.role}
+                            onChange={(e) =>
+                              onSaveUser({ ...user, role: e.target.value })
+                            }
+                            className="px-2 py-1 rounded border border-blue-200 bg-white font-bold text-xs text-blue-900"
                           >
                             {roles.map((r) => (
                               <option key={r.id} value={r.id}>
@@ -434,480 +329,346 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                               </option>
                             ))}
                           </select>
-                        </td>
+                        ) : (
+                          <span
+                            className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${
+                              uRole
+                                ? `${uRole.badgeBg} ${uRole.badgeText} ${uRole.badgeBorder}`
+                                : 'bg-blue-50 text-blue-800 border-blue-200'
+                            }`}
+                          >
+                            {uRole?.name || user.role}
+                          </span>
+                        )}
+                      </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
-                                u.role === 'owner'
-                                  ? 'bg-red-50 text-red-700 border-red-200'
-                                  : hasCustomPerms
-                                  ? 'bg-blue-600 text-white border-blue-700'
-                                  : 'bg-blue-50 text-blue-700 border-blue-200'
-                              }`}
-                            >
-                              {u.role === 'owner'
-                                ? 'Todos los CRUDs'
-                                : `${effPerms.length} permisos${hasCustomPerms ? ' (Custom)' : ''}`}
+                      <td className="py-3 px-4">
+                        {lockEval.isLocked ? (
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
+                              <Lock className="w-2.5 h-2.5" />
+                              {lockEval.reason === 'subscription_expired'
+                                ? 'Suscripción Expirada'
+                                : lockEval.reason === 'temp_timeout'
+                                ? 'Bloqueo Temporal'
+                                : 'Bloqueado'}
                             </span>
-                            {isSuperadmin && u.role !== 'owner' && (
-                              <button
-                                onClick={() => handleOpenUserAccessModal(u)}
-                                className="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline flex items-center gap-1"
-                              >
-                                <SlidersHorizontal className="w-3 h-3" />
-                                Ajustar
-                              </button>
+                            {lockEval.until && (
+                              <div className="text-[10px] text-red-700 font-medium">
+                                {new Date(lockEval.until).toLocaleString('es-ES')}
+                              </div>
                             )}
                           </div>
-                        </td>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] font-bold">
+                            <Check className="w-2.5 h-2.5" />
+                            Activo
+                          </span>
+                        )}
+                      </td>
 
-                        <td className="py-3.5 px-4">
-                          {lockEval.isLocked ? (
-                            <div className="space-y-0.5">
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-red-600 text-white border border-red-700">
-                                <Lock className="w-3 h-3" />
-                                {lockEval.reason === 'temp_timeout'
-                                  ? 'Bloqueo Temporal'
-                                  : lockEval.reason === 'subscription_expired'
-                                  ? 'Suscripción Terminada'
-                                  : 'Bloqueado'}
-                              </span>
-                              {lockEval.until && lockEval.reason === 'temp_timeout' && (
-                                <div className="text-[10px] text-red-600 font-semibold">
-                                  Hasta: {formatShortDate(lockEval.until)}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300">
-                              <Check className="w-3 h-3" />
-                              Activo
+                      <td className="py-3 px-4 text-slate-600 text-[11px]">
+                        {user.role === 'owner'
+                          ? 'Vitalicio (Superadmin)'
+                          : user.subscriptionExpiresAt
+                          ? new Date(user.subscriptionExpiresAt).toLocaleDateString('es-ES')
+                          : 'Plan Global'}
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-blue-800">
+                            {effPerms.length} permisos
+                          </span>
+                          {Array.isArray(user.customPermissions) && (
+                            <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
+                              Personalizado
                             </span>
                           )}
-                        </td>
-
-                        <td className="py-3.5 px-4 text-xs">
-                          {u.role === 'owner' ? (
-                            <span className="text-[11px] font-bold text-red-700">Ilimitado (Superadmin)</span>
-                          ) : (
-                            <span
-                              className={`text-[11px] font-medium ${
-                                u.subscriptionExpiresAt &&
-                                new Date(u.subscriptionExpiresAt).getTime() <= Date.now()
-                                  ? 'text-red-600 font-bold'
-                                  : 'text-slate-600'
-                              }`}
+                          {canManageUsers && user.role !== 'owner' && (
+                            <button
+                              onClick={() => openDirectAccessModal(user)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-blue-300 bg-white hover:bg-blue-50 text-blue-700 text-[10px] font-bold"
                             >
-                              {formatShortDate(u.subscriptionExpiresAt)}
-                            </span>
+                              <SlidersHorizontal className="w-2.5 h-2.5" />
+                              Ajustar
+                            </button>
                           )}
-                        </td>
+                        </div>
+                      </td>
 
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {u.role !== 'owner' && (
-                              lockEval.isLocked ? (
-                                <button
-                                  onClick={() => handleUnblockUser(u)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors"
-                                  title="Desbloquear usuario y reactivar acceso"
-                                >
-                                  <Unlock className="w-3 h-3" />
-                                  <span>Desbloquear</span>
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => handleOpenBlockModal(u)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-300 font-bold text-[11px] transition-colors"
-                                  title="Bloquear por tiempo limitado o expiración de suscripción"
-                                >
-                                  <Clock className="w-3 h-3" />
-                                  <span>Bloquear / Expirar</span>
-                                </button>
-                              )
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {canManageUsers && user.role !== 'owner' && (
+                          <div className="inline-flex items-center gap-1">
+                            {lockEval.isLocked ? (
+                              <button
+                                onClick={() => handleUnblockUser(user)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                              >
+                                <Unlock className="w-3 h-3" />
+                                Desbloquear
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => openBlockModal(user)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold"
+                              >
+                                <Lock className="w-3 h-3" />
+                                Bloquear / Expirar
+                              </button>
                             )}
 
                             <button
-                              onClick={() => handleOpenEditUser(u)}
-                              className="p-1.5 rounded text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-200 transition-colors"
-                              title="Editar Usuario"
+                              onClick={() => {
+                                setIsNewUser(false);
+                                setEditingUser(user);
+                              }}
+                              className="p-1.5 rounded text-blue-600 hover:bg-blue-50"
+                              title="Editar usuario"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
 
-                            {users.length > 1 && u.role !== 'owner' && (
-                              <button
-                                onClick={() => {
-                                  if (confirm(`¿Eliminar al usuario ${u.name}?`)) {
-                                    onDeleteUser(u.id);
-                                  }
-                                }}
-                                className="p-1.5 rounded text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
-                                title="Eliminar Usuario"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                            <button
+                              onClick={() => {
+                                if (confirm(`¿Eliminar a ${user.name}?`)) {
+                                  onDeleteUser(user.id);
+                                }
+                              }}
+                              className="p-1.5 rounded text-red-600 hover:bg-red-50"
+                              title="Eliminar usuario"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      {/* Subtab 2: Roles List & Overview */}
-      {activeSubtab === 'roles' && canManageRoles && (
+      {/* SUBTAB 2: ROLES */}
+      {activeSubtab === 'roles' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {roles.map((role) => {
-            const usersWithRole = users.filter((u) => u.role === role.id);
-            return (
-              <div
-                key={role.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between hover:border-blue-300 transition-colors"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center border font-bold text-xs ${role.badgeBg} ${role.badgeText} ${role.badgeBorder}`}
-                      >
-                        {role.name.substring(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">{role.name}</h3>
-                        <span className="text-[10px] text-slate-400 font-mono">ID: {role.id}</span>
-                      </div>
-                    </div>
-
-                    {role.id === 'owner' ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 text-white">
-                        Superadmin
-                      </span>
-                    ) : role.isSystem ? (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Sistema
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                        Personalizado
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="text-xs text-slate-600 mt-3 leading-relaxed min-h-[36px]">
-                    {role.description}
-                  </p>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Permisos Asignados</span>
-                      <span className="font-bold text-blue-700">
-                        {role.permissions.length} de {ALL_PERMISSIONS.length}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Usuarios en este Rol</span>
-                      <span className="font-bold text-emerald-700">
-                        {usersWithRole.length} miembros
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <button
-                    onClick={() => {
-                      setSelectedRoleId(role.id);
-                      setActiveSubtab('matrix');
-                    }}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+          {roles.map((role) => (
+            <div
+              key={role.id}
+              className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col justify-between space-y-4"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded border ${role.badgeBg} ${role.badgeText} ${role.badgeBorder}`}
                   >
-                    <span>Configurar Permisos</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleOpenEditRole(role)}
-                      className="p-1.5 rounded text-blue-600 hover:bg-blue-50 transition-colors"
-                      title="Editar Datos del Rol"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-
-                    {!role.isSystem && (
+                    {role.name}
+                  </span>
+                  {canManageRoles && role.id !== 'owner' && (
+                    <div className="flex items-center gap-1">
                       <button
                         onClick={() => {
-                          if (confirm(`¿Eliminar el rol "${role.name}"?`)) {
-                            onDeleteRole(role.id);
-                          }
+                          setIsNewRole(false);
+                          setEditingRole(role);
                         }}
-                        className="p-1.5 rounded text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
-                        title="Eliminar Rol"
+                        className="p-1 rounded text-blue-600 hover:bg-blue-50"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Subtab 3: Granular Permissions Matrix */}
-      {activeSubtab === 'matrix' && canManageRoles && (
-        <div className="space-y-4">
-          <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3 overflow-x-auto">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-blue-800 mr-2 whitespace-nowrap">
-                Editar Rol:
-              </span>
-              {roles.map((r) => (
-                <button
-                  key={r.id}
-                  onClick={() => setSelectedRoleId(r.id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors whitespace-nowrap ${
-                    selectedRoleId === r.id
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700'
-                  }`}
-                >
-                  {r.name} ({r.permissions.length})
-                </button>
-              ))}
-            </div>
-
-            <div className="text-xs text-slate-500 whitespace-nowrap hidden sm:block">
-              Total: <strong className="text-blue-700">{selectedRole.permissions.length}</strong> permisos activos
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {categories.map((cat) => {
-              const categoryPerms = ALL_PERMISSIONS.filter((p) => p.category === cat);
-              const allChecked = categoryPerms.every((p) => selectedRole.permissions.includes(p.key));
-
-              return (
-                <div key={cat} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-blue-50/70 px-4 py-3 border-b border-blue-100 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs uppercase tracking-wider text-blue-900">
-                        {cat}
-                      </span>
-                      <span className="text-[11px] text-blue-700 font-semibold">
-                        ({categoryPerms.filter((p) => selectedRole.permissions.includes(p.key)).length} de {categoryPerms.length})
-                      </span>
-                    </div>
-
-                    {selectedRole.id !== 'owner' && (
-                      <button
-                        onClick={() => handleToggleCategoryForRole(selectedRole.id, cat)}
-                        className="text-xs font-bold text-blue-700 hover:text-blue-900"
-                      >
-                        {allChecked ? 'Desmarcar todos' : 'Marcar todos'}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="divide-y divide-slate-100">
-                    {categoryPerms.map((perm) => {
-                      const isGranted = selectedRole.permissions.includes(perm.key);
-                      const isOwnerDisabled = selectedRole.id === 'owner';
-
-                      return (
-                        <div
-                          key={perm.key}
+                      {!role.isSystem && (
+                        <button
                           onClick={() => {
-                            if (!isOwnerDisabled) {
-                              handleTogglePermission(selectedRole.id, perm.key);
+                            if (confirm(`¿Eliminar el rol ${role.name}?`)) {
+                              onDeleteRole(role.id);
                             }
                           }}
-                          className={`p-3.5 flex items-start gap-3 transition-colors ${
-                            isOwnerDisabled
-                              ? 'cursor-not-allowed bg-red-50/20'
-                              : 'cursor-pointer hover:bg-blue-50/30'
-                          }`}
+                          className="p-1 rounded text-red-600 hover:bg-red-50"
                         >
-                          <div className="mt-0.5">
-                            {isGranted ? (
-                              <CheckSquare className="w-4 h-4 text-emerald-600" />
-                            ) : (
-                              <Square className="w-4 h-4 text-slate-300" />
-                            )}
-                          </div>
-
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-900">{perm.name}</span>
-                              <code className="text-[10px] text-blue-700 font-mono bg-blue-50 px-1.5 py-0.2 rounded">
-                                {perm.key}
-                              </code>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                              {perm.description}
-                            </p>
-                          </div>
-
-                          <div className="shrink-0">
-                            {isGranted ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300">
-                                <Check className="w-3 h-3" /> Permitido
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                                Restringido
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+                <p className="text-xs text-slate-600 mt-2">{role.description}</p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100">
+                <div className="text-[11px] font-bold text-blue-900 mb-2">
+                  Permisos activos ({role.permissions.length} / {ALL_PERMISSIONS.length})
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {role.permissions.map((pk) => {
+                    const info = ALL_PERMISSIONS.find((p) => p.key === pk);
+                    return (
+                      <span
+                        key={pk}
+                        className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold"
+                      >
+                        {info?.name || pk}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Modal: Block User (Temporary Timeout or Subscription Expiration) */}
+      {/* SUBTAB 3: MATRIX */}
+      {activeSubtab === 'matrix' && (
+        <div className="bg-white rounded-xl border border-blue-200 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold">
+              <tr>
+                <th className="py-3 px-4">Permiso / Acción</th>
+                {roles.map((r) => (
+                  <th key={r.id} className="py-3 px-3 text-center whitespace-nowrap">
+                    {r.name.split(' ')[0]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {ALL_PERMISSIONS.map((perm) => (
+                <tr key={perm.key} className="hover:bg-blue-50/30">
+                  <td className="py-2.5 px-4">
+                    <div className="font-bold text-slate-900">{perm.name}</div>
+                    <div className="text-[10px] text-slate-500">{perm.category}</div>
+                  </td>
+                  {roles.map((r) => {
+                    const has = r.permissions.includes(perm.key);
+                    return (
+                      <td key={r.id} className="py-2.5 px-3 text-center">
+                        {has ? (
+                          <Check className="w-4 h-4 text-emerald-600 mx-auto" />
+                        ) : (
+                          <X className="w-4 h-4 text-red-300 mx-auto" />
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* BLOCK / TIMEOUT / SUBSCRIPTION EXPIRATION MODAL */}
       {blockingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl border border-red-200 shadow-xl w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 bg-red-600 text-white flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border-2 border-red-600 w-full max-w-lg overflow-hidden">
+            <div className="bg-red-600 text-white px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4" />
-                <h3 className="text-sm font-bold">
-                  Bloquear Acceso — {blockingUser.name}
+                <h3 className="text-sm font-extrabold">
+                  Bloquear o Expirar Suscripción — {blockingUser.name}
                 </h3>
               </div>
-              <button onClick={() => setBlockingUser(null)} className="text-red-100 hover:text-white">
+              <button onClick={() => setBlockingUser(null)} className="p-1 rounded hover:bg-red-700">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleApplyBlock} className="p-5 space-y-4 text-xs">
+            <form onSubmit={handleSaveBlock} className="p-6 space-y-4 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setBlockMode('temp_timeout')}
-                  className={`p-2.5 rounded-lg border text-left font-bold transition-colors ${
+                  className={`p-2.5 rounded-lg border-2 font-bold flex flex-col items-center gap-1 ${
                     blockMode === 'temp_timeout'
-                      ? 'bg-red-600 text-white border-red-700'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-red-50'
+                      ? 'border-blue-600 bg-blue-50 text-blue-800'
+                      : 'border-slate-200 text-slate-600'
                   }`}
                 >
-                  <Clock className="w-4 h-4 mb-1" />
-                  Tiempo Limitado
+                  <Clock className="w-4 h-4" />
+                  <span>Tiempo Limitado</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={() => setBlockMode('subscription_expired')}
-                  className={`p-2.5 rounded-lg border text-left font-bold transition-colors ${
+                  className={`p-2.5 rounded-lg border-2 font-bold flex flex-col items-center gap-1 ${
                     blockMode === 'subscription_expired'
-                      ? 'bg-red-600 text-white border-red-700'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-red-50'
+                      ? 'border-red-600 bg-red-50 text-red-800'
+                      : 'border-slate-200 text-slate-600'
                   }`}
                 >
-                  <CalendarOff className="w-4 h-4 mb-1" />
-                  Por Suscripción
+                  <CalendarOff className="w-4 h-4" />
+                  <span>Fin Suscripción</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={() => setBlockMode('manual')}
-                  className={`p-2.5 rounded-lg border text-left font-bold transition-colors ${
+                  className={`p-2.5 rounded-lg border-2 font-bold flex flex-col items-center gap-1 ${
                     blockMode === 'manual'
-                      ? 'bg-red-600 text-white border-red-700'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-red-50'
+                      ? 'border-red-600 bg-red-50 text-red-800'
+                      : 'border-slate-200 text-slate-600'
                   }`}
                 >
-                  <AlertTriangle className="w-4 h-4 mb-1" />
-                  Bloqueo Total
+                  <Lock className="w-4 h-4" />
+                  <span>Bloqueo Directo</span>
                 </button>
               </div>
 
               {blockMode === 'temp_timeout' && (
-                <div className="p-4 rounded-lg bg-red-50/50 border border-red-200 space-y-3">
-                  <label className="block font-bold text-red-900">
-                    Duración del Bloqueo Temporal
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="space-y-3 p-4 rounded-xl bg-blue-50/50 border border-blue-200">
+                  <div className="font-bold text-blue-900">Duración rápida:</div>
+                  <div className="flex flex-wrap gap-1.5">
                     {[
-                      { mins: 15, label: '15 Minutos' },
-                      { mins: 60, label: '1 Hora' },
-                      { mins: 1440, label: '24 Horas' },
-                      { mins: 10080, label: '7 Días' },
-                    ].map((opt) => (
+                      { label: '15 min', mins: 15 },
+                      { label: '1 hora', mins: 60 },
+                      { label: '24 horas', mins: 60 * 24 },
+                      { label: '7 días', mins: 60 * 24 * 7 },
+                    ].map((preset) => (
                       <button
-                        key={opt.mins}
+                        key={preset.label}
                         type="button"
-                        onClick={() => setTempDurationMinutes(opt.mins)}
-                        className={`py-2 px-2 rounded border font-semibold text-[11px] ${
-                          tempDurationMinutes === opt.mins
-                            ? 'bg-red-600 text-white border-red-700'
-                            : 'bg-white text-slate-700 border-slate-300'
-                        }`}
+                        onClick={() => applyPresetTimeout(preset.mins)}
+                        className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"
                       >
-                        {opt.label}
+                        {preset.label}
                       </button>
                     ))}
                   </div>
-
                   <div>
-                    <label className="flex items-center gap-2 font-semibold text-slate-700 mt-2 mb-1">
-                      <input
-                        type="radio"
-                        checked={tempDurationMinutes === -1}
-                        onChange={() => setTempDurationMinutes(-1)}
-                      />
-                      <span>O elegir fecha y hora exacta de desbloqueo:</span>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Bloqueado hasta (fecha y hora exacta):
                     </label>
                     <input
                       type="datetime-local"
-                      value={customBlockedUntil}
-                      onChange={(e) => {
-                        setCustomBlockedUntil(e.target.value);
-                        setTempDurationMinutes(-1);
-                      }}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+                      value={blockUntilInput}
+                      onChange={(e) => setBlockUntilInput(e.target.value)}
+                      className="w-full px-3 py-2 border border-blue-200 rounded-md bg-white"
                     />
                   </div>
                 </div>
               )}
 
               {blockMode === 'subscription_expired' && (
-                <div className="p-4 rounded-lg bg-blue-50/60 border border-blue-200 space-y-3">
-                  <label className="block font-bold text-blue-900">
-                    Fecha y Hora de Término de Suscripción del Usuario
-                  </label>
-                  <p className="text-[11px] text-slate-600">
-                    Cuando se alcance esta fecha y hora, el usuario será bloqueado automáticamente hasta renovar su suscripción.
-                  </p>
-                  <input
-                    type="datetime-local"
-                    value={subscriptionExpDate}
-                    onChange={(e) => setSubscriptionExpDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-blue-300 rounded-md bg-white"
-                  />
+                <div className="space-y-3 p-4 rounded-xl bg-red-50/50 border border-red-200">
+                  <div>
+                    <label className="block font-bold text-red-900 mb-1">
+                      Fecha límite de suscripción del usuario:
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={subExpireInput}
+                      onChange={(e) => setSubExpireInput(e.target.value)}
+                      className="w-full px-3 py-2 border border-red-200 rounded-md bg-white"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
-                      const past = new Date(Date.now() - 5 * 60 * 1000);
-                      setSubscriptionExpDate(past.toISOString().slice(0, 16));
+                      const past = new Date(Date.now() - 5 * 60 * 1000).toISOString().slice(0, 16);
+                      setSubExpireInput(past);
                     }}
-                    className="px-3 py-1.5 rounded bg-red-600 hover:bg-red-700 text-white font-bold text-[11px]"
+                    className="px-3 py-1.5 rounded bg-red-600 text-white font-bold text-[11px]"
                   >
                     Vencer Suscripción Inmediatamente
                   </button>
@@ -915,24 +676,24 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               )}
 
               {blockMode === 'manual' && (
-                <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-900 text-xs">
-                  El usuario <strong>{blockingUser.name}</strong> perderá inmediatamente el acceso a todos los módulos hasta que el Superadmin lo desbloquee manualmente.
+                <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-semibold">
+                  El usuario quedará bloqueado inmediatamente hasta que un Superadmin lo desbloquee manualmente.
                 </div>
               )}
 
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setBlockingUser(null)}
-                  className="px-3 py-1.5 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 font-semibold"
+                  className="px-4 py-2 rounded-md border border-slate-300 font-bold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-md font-bold"
+                  className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white font-bold"
                 >
-                  Aplicar Bloqueo / Expiración
+                  Aplicar Bloqueo
                 </button>
               </div>
             </form>
@@ -940,203 +701,158 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
         </div>
       )}
 
-      {/* Modal: Direct Per-User Access Control (Superadmin) */}
+      {/* DIRECT USER ACCESS OVERRIDES MODAL */}
       {accessModalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl border border-blue-200 shadow-xl w-full max-w-xl overflow-hidden">
-            <div className="px-5 py-4 bg-blue-700 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4" />
-                <h3 className="text-sm font-bold">
-                  Accesos Directos de {accessModalUser.name}
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
+            <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold">
+                  Accesos Directos para {accessModalUser.name}
                 </h3>
+                <p className="text-[11px] text-blue-100">
+                  Personaliza los permisos de este usuario o hereda los de su rol asignado.
+                </p>
               </div>
-              <button onClick={() => setAccessModalUser(null)} className="text-blue-100 hover:text-white">
+              <button onClick={() => setAccessModalUser(null)} className="p-1 rounded hover:bg-blue-800">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveUserAccess} className="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+            <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-xs">
               <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 border border-blue-200">
-                <div>
-                  <div className="font-bold text-blue-900">Personalizar permisos solo para este usuario</div>
-                  <div className="text-[11px] text-blue-700">
-                    Si está desactivado, heredará exactamente los permisos del rol asignado.
+                <span className="font-bold text-blue-900">
+                  Modo actual:{' '}
+                  {customPermsDraft === null
+                    ? 'Heredando permisos del rol'
+                    : `Permisos personalizados (${customPermsDraft.length})`}
+                </span>
+                {customPermsDraft !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomPermsDraft(null)}
+                    className="px-2.5 py-1 rounded bg-white border border-blue-300 text-blue-800 font-bold text-[11px]"
+                  >
+                    Restablecer al Rol
+                  </button>
+                )}
+              </div>
+
+              {Object.entries(groupedPermissions).map(([cat, perms]) => (
+                <div key={cat} className="space-y-2">
+                  <h4 className="font-extrabold text-blue-900 uppercase tracking-wider text-[11px] border-b border-blue-100 pb-1">
+                    {cat}
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {perms.map((p) => {
+                      const activeList =
+                        customPermsDraft !== null
+                          ? customPermsDraft
+                          : getEffectivePermissions(accessModalUser, roles);
+                      const checked = activeList.includes(p.key);
+                      return (
+                        <button
+                          key={p.key}
+                          type="button"
+                          onClick={() => toggleDraftPerm(p.key)}
+                          className={`text-left p-2.5 rounded-lg border flex items-start gap-2 transition-colors ${
+                            checked
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                              : 'bg-white border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {checked ? (
+                            <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+                          )}
+                          <div>
+                            <div className="font-bold">{p.name}</div>
+                            <div className="text-[10px] text-slate-500">{p.description}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={useCustomMode}
-                  onChange={(e) => setUseCustomMode(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded"
-                />
-              </div>
-
-              <div className={`space-y-2 ${!useCustomMode ? 'opacity-50 pointer-events-none' : ''}`}>
-                {ALL_PERMISSIONS.map((perm) => {
-                  const checked = userCustomPerms.includes(perm.key);
-                  return (
-                    <label
-                      key={perm.key}
-                      className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:bg-blue-50/40 cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => {
-                            setUserCustomPerms((prev) =>
-                              prev.includes(perm.key)
-                                ? prev.filter((k) => k !== perm.key)
-                                : [...prev, perm.key]
-                            );
-                          }}
-                          className="w-4 h-4 text-emerald-600 rounded"
-                        />
-                        <div>
-                          <div className="font-bold text-slate-900">{perm.name}</div>
-                          <div className="text-[11px] text-slate-500">{perm.category}</div>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                          checked ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'
-                        }`}
-                      >
-                        {checked ? 'Permitido' : 'Bloqueado'}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAccessModalUser(null)}
-                  className="px-3 py-1.5 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 font-semibold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-bold"
-                >
-                  Guardar Accesos del Usuario
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Edit or Create Role */}
-      {editingRole && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-blue-700 text-white flex items-center justify-between">
-              <h3 className="text-sm font-bold">
-                {isNewRole ? 'Crear Nuevo Rol' : `Editar Rol: ${editingRole.name}`}
-              </h3>
-              <button onClick={() => setEditingRole(null)} className="text-blue-100 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
+              ))}
             </div>
 
-            <form onSubmit={handleSaveRoleSubmit} className="p-5 space-y-4 text-xs">
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Nombre del Rol</label>
-                <input
-                  type="text"
-                  required
-                  value={editingRole.name}
-                  onChange={(e) => setEditingRole({ ...editingRole, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Descripción y Alcance</label>
-                <textarea
-                  rows={3}
-                  value={editingRole.description}
-                  onChange={(e) => setEditingRole({ ...editingRole, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-blue-600 resize-none"
-                />
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingRole(null)}
-                  className="px-3 py-1.5 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 font-medium"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-bold"
-                >
-                  Guardar Rol
-                </button>
-              </div>
-            </form>
+            <div className="px-6 py-4 bg-blue-50 border-t border-blue-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAccessModalUser(null)}
+                className="px-4 py-2 rounded-md border border-slate-300 bg-white font-bold text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveDirectAccess}
+                className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+              >
+                Guardar Accesos
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Modal: Edit or Create User */}
+      {/* EDIT / CREATE USER MODAL */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-blue-700 text-white flex items-center justify-between">
-              <h3 className="text-sm font-bold">
-                {isNewUser ? 'Añadir Nuevo Usuario' : `Editar Usuario: ${editingUser.name}`}
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-md overflow-hidden">
+            <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="text-sm font-extrabold">
+                {isNewUser ? 'Crear Nuevo Usuario' : 'Editar Usuario'}
               </h3>
-              <button onClick={() => setEditingUser(null)} className="text-blue-100 hover:text-white">
+              <button onClick={() => setEditingUser(null)} className="p-1 rounded hover:bg-blue-800">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveUserSubmit} className="p-5 space-y-4 text-xs">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveUser(editingUser);
+                setEditingUser(null);
+              }}
+              className="p-6 space-y-3 text-xs"
+            >
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Nombre Completo</label>
+                <label className="block font-bold text-slate-700 mb-1">Nombre Completo</label>
                 <input
-                  type="text"
                   required
                   value={editingUser.name}
                   onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 border border-blue-200 rounded-md"
                 />
               </div>
-
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Correo Electrónico</label>
+                <label className="block font-bold text-slate-700 mb-1">Correo Electrónico</label>
                 <input
                   type="email"
                   required
                   value={editingUser.email}
                   onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 border border-blue-200 rounded-md"
                 />
               </div>
-
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Departamento / Área</label>
+                <label className="block font-bold text-slate-700 mb-1">Departamento</label>
                 <input
-                  type="text"
+                  required
                   value={editingUser.department}
                   onChange={(e) => setEditingUser({ ...editingUser, department: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 border border-blue-200 rounded-md"
                 />
               </div>
-
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Rol de Acceso Asignado</label>
+                <label className="block font-bold text-slate-700 mb-1">Rol</label>
                 <select
                   value={editingUser.role}
                   onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 border border-blue-200 rounded-md bg-white"
                 >
                   {roles.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -1145,45 +861,141 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   ))}
                 </select>
               </div>
-
-              {editingUser.role !== 'owner' && (
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Fecha Límite de Suscripción
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={
-                      editingUser.subscriptionExpiresAt
-                        ? new Date(editingUser.subscriptionExpiresAt).toISOString().slice(0, 16)
-                        : ''
-                    }
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        subscriptionExpiresAt: e.target.value
-                          ? new Date(e.target.value).toISOString()
-                          : null,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-              )}
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Expiración de Suscripción (opcional)
+                </label>
+                <input
+                  type="date"
+                  value={
+                    editingUser.subscriptionExpiresAt
+                      ? editingUser.subscriptionExpiresAt.slice(0, 10)
+                      : ''
+                  }
+                  onChange={(e) =>
+                    setEditingUser({
+                      ...editingUser,
+                      subscriptionExpiresAt: e.target.value
+                        ? `${e.target.value}T23:59:59Z`
+                        : null,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-blue-200 rounded-md"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
-                  className="px-3 py-1.5 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 font-medium"
+                  className="px-4 py-2 rounded-md border border-slate-300 font-bold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-bold"
+                  className="px-4 py-2 rounded-md bg-emerald-600 text-white font-bold"
                 >
-                  Guardar Usuario
+                  Guardar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT / CREATE ROLE MODAL */}
+      {editingRole && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
+            <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="text-sm font-extrabold">
+                {isNewRole ? 'Crear Nuevo Rol' : `Editar Rol: ${editingRole.name}`}
+              </h3>
+              <button onClick={() => setEditingRole(null)} className="p-1 rounded hover:bg-blue-800">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveRole(editingRole);
+                setEditingRole(null);
+              }}
+              className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nombre del Rol</label>
+                  <input
+                    required
+                    value={editingRole.name}
+                    onChange={(e) => setEditingRole({ ...editingRole, name: e.target.value })}
+                    className="w-full px-3 py-2 border border-blue-200 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Descripción</label>
+                  <input
+                    required
+                    value={editingRole.description}
+                    onChange={(e) =>
+                      setEditingRole({ ...editingRole, description: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-blue-200 rounded-md"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="font-bold text-blue-900">Permisos del Rol:</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ALL_PERMISSIONS.map((perm) => {
+                    const checked = editingRole.permissions.includes(perm.key);
+                    return (
+                      <button
+                        key={perm.key}
+                        type="button"
+                        onClick={() => {
+                          const next = checked
+                            ? editingRole.permissions.filter((k) => k !== perm.key)
+                            : [...editingRole.permissions, perm.key];
+                          setEditingRole({ ...editingRole, permissions: next });
+                        }}
+                        className={`text-left p-2.5 rounded-lg border flex items-start gap-2 ${
+                          checked
+                            ? 'bg-emerald-50 border-emerald-300'
+                            : 'bg-white border-slate-200'
+                        }`}
+                      >
+                        {checked ? (
+                          <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <Square className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <div className="font-bold text-slate-900">{perm.name}</div>
+                          <div className="text-[10px] text-slate-500">{perm.category}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingRole(null)}
+                  className="px-4 py-2 rounded-md border border-slate-300 font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-md bg-emerald-600 text-white font-bold"
+                >
+                  Guardar Rol
                 </button>
               </div>
             </form>

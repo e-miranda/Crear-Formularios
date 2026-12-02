@@ -118,6 +118,8 @@ export interface AppUser {
   blockedUntil?: string | null;
   subscriptionExpiresAt?: string | null;
   customPermissions?: string[] | null;
+  passwordHash?: string | null;
+  passwordSalt?: string | null;
 }
 
 export type SubscriptionPlanId = 'starter' | 'pro' | 'business' | 'enterprise';
@@ -197,4 +199,3 @@ export interface FormSubscriptionConfig {
   description?: string;
   acceptedMethods: USPaymentMethodType[];
 }
-

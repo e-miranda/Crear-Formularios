@@ -1,286 +1,173 @@
 import React from 'react';
-import { 
-  GripVertical, 
-  Settings, 
-  Copy, 
-  Trash2, 
-  ArrowUp, 
-  ArrowDown, 
-  Star, 
-  Upload, 
-  PenTool, 
-  CheckSquare, 
-  HelpCircle 
-} from 'lucide-react';
-import { FormField, FormTheme } from '../../types';
+import { GripVertical, Settings, Copy, Trash2, Star } from 'lucide-react';
+import { FormField } from '../../types';
 
 interface FieldItemProps {
   field: FormField;
-  index: number;
-  totalFields: number;
   isSelected: boolean;
-  theme: FormTheme;
+  readOnly?: boolean;
   onSelect: () => void;
-  onOpenSettings: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  onDragStart: (e: React.DragEvent, index: number) => void;
-  onDragOver: (e: React.DragEvent, index: number) => void;
-  onDrop: (e: React.DragEvent, index: number) => void;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDrop: (e: React.DragEvent) => void;
 }
 
 export const FieldItem: React.FC<FieldItemProps> = ({
   field,
-  index,
-  totalFields,
   isSelected,
-  theme,
+  readOnly,
   onSelect,
-  onOpenSettings,
   onDuplicate,
   onDelete,
-  onMoveUp,
-  onMoveDown,
   onDragStart,
   onDragOver,
   onDrop,
 }) => {
-  const isHeading = field.type === 'heading';
-  const isDivider = field.type === 'divider';
-
   const widthClass =
     field.width === 'half'
-      ? 'col-span-1'
+      ? 'col-span-12 md:col-span-6'
       : field.width === 'third'
-      ? 'col-span-1 sm:col-span-1'
-      : 'col-span-1 sm:col-span-2';
+      ? 'col-span-12 md:col-span-4'
+      : 'col-span-12';
 
   return (
     <div
-      draggable
-      onDragStart={(e) => onDragStart(e, index)}
-      onDragOver={(e) => onDragOver(e, index)}
-      onDrop={(e) => onDrop(e, index)}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-      className={`${widthClass} group relative p-4 rounded-xl transition-all duration-150 border-2 cursor-pointer ${
+      draggable={!readOnly}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onClick={onSelect}
+      className={`${widthClass} p-4 rounded-xl border-2 transition-all cursor-pointer group relative ${
         isSelected
-          ? 'border-blue-600 bg-blue-50/20 shadow-xs ring-2 ring-blue-600/10'
-          : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-xs'
+          ? 'border-blue-600 bg-blue-50/40'
+          : 'border-slate-200 bg-white hover:border-blue-300'
       }`}
     >
-      {/* Top Floating Action Bar (Jotform style on hover / selected) */}
-      <div
-        className={`absolute -top-3.5 right-3 z-20 flex items-center gap-1 bg-white border border-slate-200 shadow-md rounded-lg p-0.5 transition-opacity ${
-          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          title="Configurar Campo"
-          className="p-1 rounded text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+      {/* Toolbar */}
+      {!readOnly && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute right-2 top-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white border border-blue-200 rounded-md px-1 py-0.5 shadow-xs"
         >
-          <Settings className="w-3.5 h-3.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onDuplicate}
-          title="Duplicar Campo"
-          className="p-1 rounded text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-        >
-          <Copy className="w-3.5 h-3.5" />
-        </button>
-
-        {index > 0 && (
+          <span className="p-1 text-slate-400 cursor-grab" title="Arrastrar">
+            <GripVertical className="w-3.5 h-3.5" />
+          </span>
           <button
             type="button"
-            onClick={onMoveUp}
-            title="Mover arriba"
-            className="p-1 rounded text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            onClick={onSelect}
+            className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+            title="Configurar campo"
           >
-            <ArrowUp className="w-3.5 h-3.5" />
+            <Settings className="w-3.5 h-3.5" />
           </button>
-        )}
-
-        {index < totalFields - 1 && (
           <button
             type="button"
-            onClick={onMoveDown}
-            title="Mover abajo"
-            className="p-1 rounded text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            onClick={onDuplicate}
+            className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
+            title="Duplicar"
           >
-            <ArrowDown className="w-3.5 h-3.5" />
+            <Copy className="w-3.5 h-3.5" />
           </button>
-        )}
+          <button
+            type="button"
+            onClick={onDelete}
+            className="p-1 text-red-600 hover:bg-red-50 rounded"
+            title="Eliminar"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={onDelete}
-          title="Eliminar Campo"
-          className="p-1 rounded text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* Drag handle icon */}
-      <div className="absolute top-4 left-1.5 text-slate-300 group-hover:text-slate-500 cursor-grab active:cursor-grabbing">
-        <GripVertical className="w-3.5 h-3.5" />
-      </div>
-
-      {/* Content Area */}
-      <div className="pl-4">
-        {/* Label & Type Indicator */}
-        {!isDivider && (
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-sm font-semibold text-slate-800 flex items-center gap-1">
-              {field.label}
-              {field.required && <span className="text-red-500 font-bold">*</span>}
-            </label>
-            <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
-              {field.type}
-            </span>
+      {field.type === 'heading' ? (
+        <div>
+          <h4 className="text-sm font-extrabold text-blue-900">{field.label}</h4>
+          {field.helpText && <p className="text-xs text-slate-500 mt-0.5">{field.helpText}</p>}
+        </div>
+      ) : field.type === 'divider' ? (
+        <hr className="border-blue-200 my-2" />
+      ) : (
+        <div className="space-y-1.5">
+          <div className="text-xs font-bold text-slate-800">
+            {field.label}
+            {field.required && <span className="text-red-600 ml-1">*</span>}
           </div>
-        )}
 
-        {field.helpText && !isDivider && (
-          <p className="text-xs text-slate-400 mb-2">{field.helpText}</p>
-        )}
+          {(field.type === 'text' ||
+            field.type === 'email' ||
+            field.type === 'phone' ||
+            field.type === 'number' ||
+            field.type === 'date') && (
+            <input
+              disabled
+              type="text"
+              placeholder={field.placeholder || `Campo ${field.type}`}
+              className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded bg-slate-50 text-slate-500"
+            />
+          )}
 
-        {/* Dummy Canvas Visual Rendering */}
-        {renderPreviewField(field)}
+          {field.type === 'textarea' && (
+            <textarea
+              disabled
+              rows={2}
+              placeholder={field.placeholder || 'Texto largo...'}
+              className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded bg-slate-50 text-slate-500"
+            />
+          )}
 
-        {/* Conditional Logic Indicator */}
-        {field.conditionalRules && field.conditionalRules.length > 0 && (
-          <div className="mt-2 flex items-center gap-1 text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 w-fit">
-            <span>⚡ Lógica activa: {field.conditionalRules.length} regla(s)</span>
-          </div>
-        )}
-      </div>
+          {field.type === 'select' && (
+            <select disabled className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded bg-slate-50 text-slate-500">
+              <option>Seleccione una opción...</option>
+            </select>
+          )}
+
+          {(field.type === 'radio' || field.type === 'checkbox') && (
+            <div className="space-y-1">
+              {(field.options || []).slice(0, 3).map((opt) => (
+                <div key={opt.id} className="flex items-center gap-2 text-xs text-slate-600">
+                  <input type={field.type} disabled />
+                  <span>{opt.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {field.type === 'rating' && (
+            <div className="flex gap-1">
+              {Array.from({ length: field.max || 5 }).map((_, i) => (
+                <Star key={i} className="w-4 h-4 text-blue-300" />
+              ))}
+            </div>
+          )}
+
+          {field.type === 'nps' && (
+            <div className="flex flex-wrap gap-1">
+              {Array.from({ length: 11 }).map((_, i) => (
+                <span
+                  key={i}
+                  className="w-6 h-6 rounded border border-blue-200 bg-blue-50/40 text-[10px] font-bold flex items-center justify-center text-blue-800"
+                >
+                  {i}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {(field.type === 'file' || field.type === 'signature' || field.type === 'terms') && (
+            <div className="px-3 py-2 border border-dashed border-blue-200 rounded bg-blue-50/30 text-[11px] text-blue-700 font-medium">
+              {field.type === 'file'
+                ? 'Selector de archivo adjunto'
+                : field.type === 'signature'
+                ? 'Lienzo de firma digital'
+                : field.termsText || 'Casilla de términos y condiciones'}
+            </div>
+          )}
+
+          {field.helpText && <p className="text-[11px] text-slate-400">{field.helpText}</p>}
+        </div>
+      )}
     </div>
   );
 };
-
-function renderPreviewField(field: FormField) {
-  switch (field.type) {
-    case 'heading':
-      return null;
-
-    case 'divider':
-      return <hr className="my-2 border-slate-300 border-dashed" />;
-
-    case 'text':
-    case 'email':
-    case 'phone':
-    case 'number':
-    case 'date':
-      return (
-        <input
-          type="text"
-          disabled
-          placeholder={field.placeholder || `Entrada de tipo ${field.type}`}
-          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-400 cursor-not-allowed"
-        />
-      );
-
-    case 'textarea':
-      return (
-        <textarea
-          rows={2}
-          disabled
-          placeholder={field.placeholder || 'Entrada de texto largo...'}
-          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-400 cursor-not-allowed"
-        />
-      );
-
-    case 'select':
-      return (
-        <select
-          disabled
-          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-400 cursor-not-allowed"
-        >
-          <option>{field.options?.[0]?.label || 'Seleccionar opción...'}</option>
-        </select>
-      );
-
-    case 'radio':
-    case 'checkbox':
-      return (
-        <div className="space-y-1.5 pt-1">
-          {field.options?.slice(0, 3).map((opt) => (
-            <div key={opt.id} className="flex items-center gap-2 text-xs text-slate-600">
-              <span
-                className={`w-3.5 h-3.5 border border-slate-300 ${
-                  field.type === 'radio' ? 'rounded-full' : 'rounded'
-                } bg-white inline-block`}
-              />
-              <span>{opt.label}</span>
-            </div>
-          ))}
-          {(field.options?.length || 0) > 3 && (
-            <span className="text-[10px] text-slate-400 italic">
-              +{(field.options?.length || 0) - 3} opción(es) más
-            </span>
-          )}
-        </div>
-      );
-
-    case 'rating':
-      return (
-        <div className="flex items-center gap-1 text-amber-400 py-1">
-          {[1, 2, 3, 4, 5].map((s) => (
-            <Star key={s} className="w-5 h-5 fill-amber-300 text-amber-400 opacity-60" />
-          ))}
-          <span className="text-xs text-slate-400 ml-2">(1 a 5 estrellas)</span>
-        </div>
-      );
-
-    case 'nps':
-      return (
-        <div className="grid grid-cols-11 gap-1 py-1">
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-            <span
-              key={n}
-              className="text-[10px] font-semibold text-slate-500 bg-slate-100 rounded text-center py-1 border border-slate-200"
-            >
-              {n}
-            </span>
-          ))}
-        </div>
-      );
-
-    case 'file':
-      return (
-        <div className="flex items-center gap-2 p-3 border border-dashed border-slate-300 rounded-lg bg-slate-50 text-slate-400 text-xs justify-center">
-          <Upload className="w-4 h-4" />
-          <span>Zona para arrastrar o subir archivos</span>
-        </div>
-      );
-
-    case 'signature':
-      return (
-        <div className="h-16 border border-dashed border-slate-300 rounded-lg bg-slate-50 flex items-center justify-center text-xs text-slate-400 gap-2">
-          <PenTool className="w-4 h-4" />
-          <span>Área interactiva para firma digital</span>
-        </div>
-      );
-
-    case 'terms':
-      return (
-        <div className="flex items-start gap-2 text-xs text-slate-600">
-          <CheckSquare className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-          <span className="line-clamp-2">{field.termsText || field.label}</span>
-        </div>
-      );
-
-    default:
-      return null;
-  }
-}

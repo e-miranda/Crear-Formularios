@@ -8,10 +8,6 @@ export interface UserLockEvaluation {
   until?: string | null;
 }
 
-/**
- * Computes effective permissions strictly assigned to the user/role.
- * Superadmin ('owner') always receives full permissions across all CRUDs.
- */
 export function getEffectivePermissions(
   user: AppUser | undefined,
   roles: RoleDefinition[]
@@ -22,7 +18,6 @@ export function getEffectivePermissions(
     return ALL_PERMISSIONS.map((p) => p.key);
   }
 
-  // If Superadmin assigned explicit per-user custom permissions, enforce those strictly
   if (Array.isArray(user.customPermissions)) {
     return user.customPermissions;
   }
@@ -35,10 +30,6 @@ export function getEffectivePermissions(
   return ['forms.view'];
 }
 
-/**
- * Evaluates whether a user is blocked manually, by temporary timeout, or by subscription expiration.
- * Superadmin ('owner') is exempt from automatic subscription locks so they can manage & renew.
- */
 export function evaluateUserLockStatus(
   user: AppUser | undefined,
   globalSubscription?: SubscriptionState
@@ -47,14 +38,12 @@ export function evaluateUserLockStatus(
     return { isLocked: true, reason: 'manual', detail: 'Usuario no encontrado.' };
   }
 
-  // Superadmin always retains access to administer the platform & renew subscriptions
   if (user.role === 'owner') {
     return { isLocked: false, reason: null, detail: '' };
   }
 
   const now = Date.now();
 
-  // 1. Check user-level subscription expiration
   if (user.subscriptionExpiresAt) {
     const expTime = new Date(user.subscriptionExpiresAt).getTime();
     if (!Number.isNaN(expTime) && now > expTime) {
@@ -69,7 +58,6 @@ export function evaluateUserLockStatus(
     }
   }
 
-  // 2. Check organization-wide subscription expiration/cancellation
   if (globalSubscription) {
     const orgEnd = new Date(globalSubscription.currentPeriodEnd).getTime();
     const orgExpired =
@@ -86,7 +74,6 @@ export function evaluateUserLockStatus(
     }
   }
 
-  // 3. Check time-limited temporary block
   if (user.blockedUntil) {
     const blockEnd = new Date(user.blockedUntil).getTime();
     if (!Number.isNaN(blockEnd) && now < blockEnd) {
@@ -99,13 +86,11 @@ export function evaluateUserLockStatus(
         ).toLocaleString('es-ES')}.`,
       };
     }
-    // If blockEnd <= now and status was only 'temp_timeout', the timeout naturally elapsed
     if (user.lockReason === 'temp_timeout' && now >= blockEnd) {
       return { isLocked: false, reason: null, detail: '' };
     }
   }
 
-  // 4. Check manual permanent block / suspension
   if (user.status === 'blocked' || user.status === 'inactive') {
     return {
       isLocked: true,

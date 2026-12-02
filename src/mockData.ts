@@ -23,7 +23,7 @@ export const ALL_PERMISSIONS: AppPermission[] = [
   { key: 'users.manage', name: 'Gestión y Bloqueo de Usuarios', category: 'Seguridad y Roles', description: 'Crear usuarios, asignar accesos y bloquear por tiempo o suscripción.' },
   { key: 'roles.manage', name: 'Gestión de Roles y Permisos', category: 'Seguridad y Roles', description: 'Crear roles personalizados, editar y revocar accesos.' },
   { key: 'billing.manage', name: 'Suscripción y Pagos (Tarjeta/QR/Banco)', category: 'Facturación', description: 'Administrar planes de pago, tarjetas, pagos QR, abonos bancarios y facturas.' },
-  { key: 'database.view', name: 'Esquema MySQL & Laravel', category: 'Sistema', description: 'Acceder a definiciones DDL y migraciones de backend.' },
+  { key: 'database.view', name: 'Descargar Base de Datos PostgreSQL', category: 'Sistema', description: 'Generar y descargar el esquema y respaldo de datos en PostgreSQL (.sql).' },
 ];
 
 export const INITIAL_ROLES: RoleDefinition[] = [
@@ -54,7 +54,7 @@ export const INITIAL_ROLES: RoleDefinition[] = [
   {
     id: 'admin',
     name: 'Administrador',
-    description: 'Administra formularios, respuestas, usuarios y pagos. No modifica roles del sistema ni esquema SQL.',
+    description: 'Administra formularios, respuestas, usuarios y pagos. No modifica roles del sistema ni descarga SQL.',
     badgeBg: 'bg-blue-600',
     badgeText: 'text-white',
     badgeBorder: 'border-blue-700',
@@ -195,7 +195,7 @@ export const INITIAL_FORMS: Form[] = [
     creatorName: 'Carlos Mendoza',
     submissionCount: 42,
     theme: {
-      primaryColor: '#2563eb', // Indigo / Blue
+      primaryColor: '#2563eb',
       backgroundColor: '#f8fafc',
       cardColor: '#ffffff',
       textColor: '#0f172a',
@@ -295,7 +295,7 @@ export const INITIAL_FORMS: Form[] = [
     creatorName: 'Mateo Valdivia',
     submissionCount: 18,
     theme: {
-      primaryColor: '#059669', // Emerald
+      primaryColor: '#059669',
       backgroundColor: '#f0fdf4',
       cardColor: '#ffffff',
       textColor: '#0f172a',
@@ -353,7 +353,7 @@ export const INITIAL_FORMS: Form[] = [
         required: true,
         width: 'half',
         options: [
-          { id: 'pos-1', label: 'Desarrollador Full Stack (Laravel + Vue/React)', value: 'dev_fullstack' },
+          { id: 'pos-1', label: 'Desarrollador Full Stack (React + Node / PostgreSQL)', value: 'dev_fullstack' },
           { id: 'pos-2', label: 'Ingeniero DevOps & Cloud', value: 'devops' },
           { id: 'pos-3', label: 'Diseñador UI/UX & Producto', value: 'ui_ux' },
           { id: 'pos-4', label: 'Project Manager / Scrum Master', value: 'pm' },
@@ -398,8 +398,8 @@ export const INITIAL_FORMS: Form[] = [
     creatorName: 'Elena Ramos',
     submissionCount: 5,
     theme: {
-      primaryColor: '#7c3aed', // Violet
-      backgroundColor: '#f5f3ff',
+      primaryColor: '#dc2626',
+      backgroundColor: '#fef2f2',
       cardColor: '#ffffff',
       textColor: '#0f172a',
       borderRadius: 'md',
@@ -641,7 +641,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'business',
     name: 'Business USA',
-    tagline: 'Operación corporativa con ACH, Apple Pay, PayPal y auditoría.',
+    tagline: 'Operación corporativa con ACH, Apple Pay, PayPal, QR y Abono Bancario.',
     monthlyPriceUsd: 79,
     annualMonthlyPriceUsd: 64,
     maxForms: 'unlimited',
@@ -651,7 +651,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       'Formularios ilimitados',
       '50,000 envíos mensuales',
       '35 asientos y roles personalizados ilimitados',
-      'Todos los métodos USA (Visa, MC, Amex, Discover, ACH, Apple/Google Pay, PayPal, Venmo, Cash App)',
+      'Todos los métodos USA, Pago QR y Abono Bancario',
       'Lógica condicional multi-regla y webhooks',
       'Soporte prioritario en horario US EST/PST',
     ],
@@ -667,8 +667,8 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     maxSeats: 'unlimited',
     features: [
       'Formularios, envíos y usuarios ilimitados',
-      'Esquema dedicado MySQL 8.0 & Laravel 13 API',
-      'Facturación consolidada ACH Wire / Corporate Amex',
+      'Esquema dedicado PostgreSQL 16 & API REST',
+      'Facturación consolidada ACH Wire / Corporate Amex / Banco',
       'Auditoría completa y retención personalizada',
       'SSO SAML 2.0 y permisos granulares por departamento',
       'Gerente de cuenta dedicado en EE. UU.',
@@ -755,4 +755,3 @@ export const INITIAL_INVOICES: SubscriptionInvoice[] = [
     billingEmail: 'carlos@empresa.com',
   },
 ];
-

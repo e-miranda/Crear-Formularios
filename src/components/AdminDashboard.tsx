@@ -17,6 +17,8 @@ import {
   Shield,
   CreditCard,
   Lock,
+  Database,
+  Download,
 } from 'lucide-react';
 import { Form, FormSubmission, AppUser, RoleDefinition } from '../types';
 import { FormPreviewModal } from './FormPreviewModal';
@@ -40,6 +42,7 @@ interface AdminDashboardProps {
   onNewSubmission: (submission: FormSubmission) => void;
   onOpenRolesTab: () => void;
   onOpenSubscriptionTab?: () => void;
+  onDownloadPostgres?: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -60,6 +63,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onNewSubmission,
   onOpenRolesTab,
   onOpenSubscriptionTab,
+  onDownloadPostgres,
 }) => {
   const canCreate = (userPermissions || []).includes('forms.create');
   const canEdit = (userPermissions || []).includes('forms.edit');
@@ -70,6 +74,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     (userPermissions || []).includes('users.manage');
   const canViewTemplates = (userPermissions || []).includes('templates.view') || canCreate;
   const canManageBilling = (userPermissions || []).includes('billing.manage');
+  const canDownloadDatabase = (userPermissions || []).includes('database.view');
 
   const isBasicRespondentOnly =
     !canCreate && !canEdit && !canDelete && !canViewSubmissions && !canManageRolesOrUsers;
@@ -82,7 +87,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setActiveTab(initialSubtab);
   }, [initialSubtab]);
 
-  // Keep active subtab valid when switching roles
   useEffect(() => {
     if (activeTab === 'users' && !canManageRolesOrUsers) {
       setActiveTab('forms');
@@ -92,7 +96,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   }, [activeTab, canManageRolesOrUsers, canViewTemplates]);
 
-  // Preview & Share Modals
   const [previewingForm, setPreviewingForm] = useState<Form | null>(null);
   const [sharingForm, setSharingForm] = useState<Form | null>(null);
 
@@ -114,7 +117,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Executive Header Banner - Vibrant Blue, White, Green & Red */}
+      {/* Executive Header Banner */}
       <div className="bg-blue-700 text-white rounded-xl p-6 sm:p-7 border-2 border-blue-800">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
@@ -131,7 +134,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Bienvenido, <strong className="text-white">{currentUser.name}</strong> ({currentUser.department}).{' '}
               {isBasicRespondentOnly
                 ? 'Tienes acceso restringido exclusivamente a visualizar y responder formularios activos asignados a tu rol.'
-                : 'Administra formularios dinámicos, supervisa respuestas en tiempo real, exporta automáticamente a Excel (.xlsx) y PDF, y gestiona la seguridad del equipo.'}
+                : 'Administra formularios dinámicos, supervisa respuestas en tiempo real, exporta automáticamente a Excel (.xlsx), PDF y PostgreSQL (.sql).'}
             </p>
           </div>
 
@@ -165,11 +168,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Plan: {activePlanName}</span>
               </button>
             )}
+
+            {canDownloadDatabase && onDownloadPostgres && (
+              <button
+                onClick={onDownloadPostgres}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-900 text-white hover:bg-blue-950 rounded-md text-xs font-bold transition-colors border border-blue-400"
+              >
+                <Database className="w-3.5 h-3.5 text-emerald-300" />
+                <Download className="w-3.5 h-3.5" />
+                <span>Descargar PostgreSQL (.sql)</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* KPI Metrics - Clean single border card design with vibrant top accents */}
+      {/* KPI Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-blue-200 border-t-4 border-t-blue-600">
           <div className="flex items-center justify-between">
@@ -240,7 +254,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </div>
 
-      {/* Navigation Subtabs (Strictly filtered by role permissions) */}
+      {/* Navigation Subtabs */}
       <div className="flex border-b border-blue-200 bg-white rounded-t-xl px-4 pt-1 overflow-x-auto">
         <button
           onClick={() => setActiveTab('forms')}
@@ -286,7 +300,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Tab: Forms List */}
       {activeTab === 'forms' && (
         <div className="space-y-4">
-          {/* Controls Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 text-blue-500 absolute left-3 top-2.5" />
@@ -330,7 +343,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
 
-          {/* Forms Table */}
           <div className="bg-white rounded-xl border border-blue-200 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -474,7 +486,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab: Users and Roles Overview (Restricted to users.manage / roles.manage) */}
+      {/* Tab: Users and Roles Overview */}
       {activeTab === 'users' && canManageRolesOrUsers && (
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-xl border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -553,7 +565,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab: Templates Gallery (Restricted to templates.view / forms.create) */}
+      {/* Tab: Templates Gallery */}
       {activeTab === 'templates' && canViewTemplates && (
         <div className="space-y-4">
           <div>
@@ -634,7 +646,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Preview Modal for testing */}
       {previewingForm && (
         <FormPreviewModal
           form={previewingForm}
@@ -646,7 +657,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         />
       )}
 
-      {/* Share / Embed Modal */}
       {sharingForm && (
         <ShareEmbedModal
           form={sharingForm}

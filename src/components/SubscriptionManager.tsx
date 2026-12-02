@@ -68,8 +68,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 }) => {
   const [activeSubtab, setActiveSubtab] = useState<'plans' | 'methods' | 'invoices'>('plans');
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(subscription.billingCycle);
-
-  // Checkout Modal State
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlan | null>(null);
   const [isAddMethodModalOpen, setIsAddMethodModalOpen] = useState(false);
   const [viewingInvoice, setViewingInvoice] = useState<SubscriptionInvoice | null>(null);
@@ -128,7 +126,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Executive Subscription Status Header - Vibrant Blue/White/Green/Red */}
       <div className="bg-blue-700 text-white rounded-xl p-6 sm:p-7 border-2 border-blue-800">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
@@ -151,7 +148,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
               </span>
             </div>
             <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
-              Acepta tarjetas principales de EE. UU. (Visa, Mastercard, American Express, Discover), débito ACH, billeteras digitales (Apple Pay, Google Pay, PayPal, Venmo, Cash App Pay), <strong>Pago con QR</strong> y <strong>Abono / Depósito a Cuenta Bancaria</strong>.
+              Acepta tarjetas principales de EE. UU. (Visa, Mastercard, American Express, Discover), débito ACH, billeteras digitales, <strong>Pago con QR</strong> y <strong>Abono / Depósito a Cuenta Bancaria</strong>.
             </p>
           </div>
 
@@ -192,7 +189,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       </div>
 
-      {/* Feedback Banner */}
       {successBanner && (
         <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border-2 border-emerald-400 bg-emerald-50 text-emerald-900 text-xs font-bold">
           <div className="flex items-center gap-2">
@@ -212,12 +208,11 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         <div className="flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-red-300 bg-red-50 text-red-900 text-xs font-bold">
           <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
           <span>
-            Tu rol actual es de solo lectura en Facturación. Cambia al rol Superadmin o Administrador para modificar planes o métodos de pago.
+            Tu rol actual es de solo lectura en Facturación.
           </span>
         </div>
       )}
 
-      {/* Navigation Subtabs */}
       <div className="flex border-b border-blue-200 bg-white rounded-t-xl px-4 pt-1 overflow-x-auto">
         <button
           onClick={() => setActiveSubtab('plans')}
@@ -256,10 +251,8 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </button>
       </div>
 
-      {/* TAB 1: PLANS */}
       {activeSubtab === 'plans' && (
         <div className="space-y-6">
-          {/* Accepted US Networks Bar + Billing Cycle Switch */}
           <div className="bg-white rounded-xl border border-blue-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-blue-900">
@@ -308,7 +301,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             </div>
           </div>
 
-          {/* Pricing Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             {SUBSCRIPTION_PLANS.map((plan) => {
               const isCurrent =
@@ -402,7 +394,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             })}
           </div>
 
-          {/* Subscription Controls Footer */}
           {canManageBilling && currentPlan.monthlyPriceUsd > 0 && (
             <div className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -449,7 +440,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       )}
 
-      {/* TAB 2: SAVED PAYMENT METHODS (USA + QR + BANK) */}
       {activeSubtab === 'methods' && (
         <div className="space-y-5">
           <div className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -458,7 +448,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 Bóveda de Métodos de Pago (Tarjetas USA, QR y Cuenta Bancaria)
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Registra tarjetas Visa, Mastercard, American Express, Discover, cuentas ACH, billeteras digitales, Pago QR o Abono Bancario. Nunca almacenamos CVV ni números completos.
+                Registra tarjetas Visa, Mastercard, American Express, Discover, cuentas ACH, billeteras digitales, Pago QR o Abono Bancario.
               </p>
             </div>
 
@@ -535,9 +525,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
                     <button
                       onClick={() => {
-                        if (paymentMethods.length <= 1) {
-                          return;
-                        }
+                        if (paymentMethods.length <= 1) return;
                         onDeletePaymentMethod(pm.id);
                       }}
                       className="flex items-center gap-1 text-xs font-bold text-red-600 hover:text-red-700"
@@ -553,7 +541,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       )}
 
-      {/* TAB 3: INVOICES */}
       {activeSubtab === 'invoices' && (
         <div className="bg-white rounded-xl border border-blue-200 overflow-hidden">
           <div className="p-5 border-b border-blue-200 flex items-center justify-between bg-blue-50/40">
@@ -620,7 +607,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       )}
 
-      {/* CHECKOUT MODAL FOR PLAN UPGRADE */}
       {checkoutPlan && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
@@ -643,7 +629,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             </div>
 
             <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-              {/* Order summary */}
               <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-blue-950">
@@ -678,7 +663,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       )}
 
-      {/* ADD PAYMENT METHOD MODAL */}
       {isAddMethodModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
@@ -710,7 +694,6 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         </div>
       )}
 
-      {/* RECEIPT / INVOICE MODAL */}
       {viewingInvoice && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-lg overflow-hidden">
