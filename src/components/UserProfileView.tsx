@@ -23,6 +23,7 @@ import {
 import { ALL_PERMISSIONS } from '../mockData';
 import { evaluateUserLockStatus } from '../utils/accessControl';
 import { generateSaltHex, hashPasswordWithSalt } from '../utils/authCrypto';
+import { UserAvatar } from './UserAvatar';
 
 interface UserProfileViewProps {
   currentUser: AppUser;
@@ -95,10 +96,12 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
       {/* Profile Header Banner */}
       <div className="bg-blue-700 text-white rounded-xl p-6 border-2 border-blue-800 flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="flex items-center gap-4">
-          <img
-            src={currentUser.avatar}
-            alt={currentUser.name}
-            className="w-16 h-16 rounded-full object-cover border-2 border-white shrink-0"
+          <UserAvatar
+            name={currentUser.name}
+            roleId={currentUser.role}
+            isLocked={lockEval.isLocked}
+            size="xl"
+            inverted
           />
           <div>
             <div className="flex items-center gap-2 flex-wrap">

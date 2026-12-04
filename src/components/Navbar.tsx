@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AppUser, RoleDefinition, SubscriptionState } from '../types';
 import { evaluateUserLockStatus } from '../utils/accessControl';
+import { UserAvatar } from './UserAvatar';
 
 export type NavbarTab =
   | 'admin'
@@ -244,10 +245,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'border-blue-200 hover:bg-blue-50'
               }`}
             >
-              <img
-                src={currentUser.avatar}
-                alt={currentUser.name}
-                className="w-6 h-6 rounded-full object-cover border border-blue-200"
+              <UserAvatar
+                name={currentUser.name}
+                roleId={currentUser.role}
+                isLocked={currentLock.isLocked}
+                size="sm"
               />
               <div className="hidden lg:block">
                 <div className="text-xs font-bold text-slate-900 leading-tight flex items-center gap-1">
@@ -281,9 +283,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 />
                 <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-lg border-2 border-blue-200 overflow-hidden z-50">
                   <div className="px-4 py-3 bg-blue-50 border-b border-blue-100">
-                    <div className="text-xs font-extrabold text-slate-900">{currentUser.name}</div>
-                    <div className="text-[11px] text-slate-600 truncate">{currentUser.email}</div>
-                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar
+                        name={currentUser.name}
+                        roleId={currentUser.role}
+                        isLocked={currentLock.isLocked}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-slate-900 truncate">
+                          {currentUser.name}
+                        </div>
+                        <div className="text-[11px] text-slate-600 truncate">
+                          {currentUser.email}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
                       <span
                         className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${currentRole.badgeBg} ${currentRole.badgeText} ${currentRole.badgeBorder}`}
                       >

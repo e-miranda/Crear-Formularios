@@ -23,6 +23,7 @@ import {
 import { Form, FormSubmission, AppUser, RoleDefinition } from '../types';
 import { FormPreviewModal } from './FormPreviewModal';
 import { ShareEmbedModal } from './ShareEmbedModal';
+import { UserAvatar } from './UserAvatar';
 
 interface AdminDashboardProps {
   forms: Form[];
@@ -528,10 +529,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <img
-                      src={user.avatar}
-                      alt={user.name}
-                      className="w-10 h-10 rounded-full object-cover border border-blue-200"
+                    <UserAvatar
+                      name={user.name}
+                      roleId={user.role}
+                      isLocked={isBlocked}
+                      size="lg"
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">

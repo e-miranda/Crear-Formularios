@@ -32,6 +32,7 @@ import { RolesPermissionsManager } from './components/RolesPermissionsManager';
 import { SubscriptionManager } from './components/SubscriptionManager';
 import { LoginView } from './components/LoginView';
 import { UserProfileView } from './components/UserProfileView';
+import { UserAvatar } from './components/UserAvatar';
 
 export default function App() {
   const [forms, setForms] = useState<Form[]>(() => {
@@ -276,8 +277,7 @@ export default function App() {
           name: payload.name,
           email: payload.email,
           role: 'owner',
-          avatar:
-            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          avatar: '',
           department: 'Dirección General',
           status: 'active',
           subscriptionExpiresAt: null,
@@ -336,8 +336,7 @@ export default function App() {
       name: payload.name,
       email: normalizedEmail,
       role: isSubscription ? 'creator' : safeRole,
-      avatar:
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      avatar: '',
       department: payload.department,
       status: isSubscription ? 'active' : 'inactive',
       pendingApproval: !isSubscription,
@@ -858,10 +857,11 @@ export default function App() {
 
               <div className="p-6 space-y-5">
                 <div className="flex items-center gap-3 p-3.5 rounded-xl bg-blue-50 border border-blue-200">
-                  <img
-                    src={activeUser.avatar}
-                    alt={activeUser.name}
-                    className="w-11 h-11 rounded-full object-cover border-2 border-red-400"
+                  <UserAvatar
+                    name={activeUser.name}
+                    roleId={activeUser.role}
+                    isLocked
+                    size="lg"
                   />
                   <div>
                     <div className="text-sm font-bold text-slate-900">{activeUser.name}</div>

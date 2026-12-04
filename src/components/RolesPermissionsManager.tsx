@@ -32,6 +32,7 @@ import {
   generateSecurePassword,
   hashPasswordWithSalt,
 } from '../utils/authCrypto';
+import { UserAvatar } from './UserAvatar';
 
 interface RolesPermissionsManagerProps {
   roles: RoleDefinition[];
@@ -121,7 +122,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
       name: '',
       email: '',
       role: 'user',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      avatar: '',
       department: 'Operaciones',
       status: 'active',
       subscriptionExpiresAt: '2027-06-30T23:59:59Z',
@@ -373,10 +374,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     <tr key={user.id} className="hover:bg-blue-50/30">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
-                          <img
-                            src={user.avatar}
-                            alt={user.name}
-                            className="w-8 h-8 rounded-full object-cover border border-blue-200"
+                          <UserAvatar
+                            name={user.name}
+                            roleId={user.role}
+                            isLocked={lockEval.isLocked}
+                            size="md"
                           />
                           <div>
                             <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
@@ -1118,10 +1120,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
 
             <form onSubmit={handleSaveUserPassword} className="p-6 space-y-4 text-xs">
               <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 flex items-center gap-3">
-                <img
-                  src={passwordModalUser.avatar}
-                  alt={passwordModalUser.name}
-                  className="w-9 h-9 rounded-full object-cover border border-blue-300"
+                <UserAvatar
+                  name={passwordModalUser.name}
+                  roleId={passwordModalUser.role}
+                  isLocked={passwordModalUser.status !== 'active'}
+                  size="md"
                 />
                 <div>
                   <div className="font-bold text-slate-900">{passwordModalUser.name}</div>
