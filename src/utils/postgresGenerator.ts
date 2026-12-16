@@ -191,7 +191,7 @@ export function buildPostgresDatabaseSQL(params: {
         user.blockedUntil ?? null
       )}, ${sqlString(user.subscriptionExpiresAt ?? null)}, ${sqlJson(
         user.customPermissions ?? null
-      )}) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, role_id = EXCLUDED.role_id, status = EXCLUDED.status, subscription_expires_at = EXCLUDED.subscription_expires_at;`
+      )}) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email, role_id = EXCLUDED.role_id, department = EXCLUDED.department, status = EXCLUDED.status, lock_reason = EXCLUDED.lock_reason, blocked_until = EXCLUDED.blocked_until, subscription_expires_at = EXCLUDED.subscription_expires_at, custom_permissions = EXCLUDED.custom_permissions;`
     );
   }
   lines.push('');

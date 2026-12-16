@@ -278,6 +278,11 @@ async function startServer() {
           existingOwner.status = 'active';
           existingOwner.pendingApproval = false;
           existingOwner.passwordResetRequestedAt = null;
+          state.forms.forEach((f) => {
+            if (f.creatorId === existingOwner.id) {
+              f.creatorName = name;
+            }
+          });
           ownerUser = existingOwner;
         } else {
           ownerUser = {
