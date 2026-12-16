@@ -1,4 +1,4 @@
-import {
+import type {
   Form,
   FormSubmission,
   AppUser,
@@ -8,7 +8,7 @@ import {
   SavedPaymentMethod,
   SubscriptionInvoice,
   SubscriptionState,
-} from './types';
+} from './types.ts';
 
 export const ALL_PERMISSIONS: AppPermission[] = [
   { key: 'forms.view', name: 'Ver Formularios', category: 'Formularios', description: 'Consultar el listado de formularios de la empresa.' },

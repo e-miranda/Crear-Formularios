@@ -22,7 +22,6 @@ import {
 } from '../types';
 import { ALL_PERMISSIONS } from '../mockData';
 import { evaluateUserLockStatus } from '../utils/accessControl';
-import { generateSaltHex, hashPasswordWithSalt } from '../utils/authCrypto';
 import { UserAvatar } from './UserAvatar';
 
 interface UserProfileViewProps {
@@ -34,7 +33,7 @@ interface UserProfileViewProps {
   defaultPaymentMethod?: SavedPaymentMethod;
   canManageBilling: boolean;
   onOpenSubscription: () => void;
-  onUpdatePassword: (passwordHash: string, passwordSalt: string) => void;
+  onUpdatePassword: (newPassword: string) => Promise<void>;
   onLogout: () => void;
 }
 
@@ -80,15 +79,20 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
       setPwdFeedback({ type: 'err', text: 'Las contraseñas no coinciden.' });
       return;
     }
-    const salt = generateSaltHex();
-    const hash = await hashPasswordWithSalt(newPassword, salt);
-    onUpdatePassword(hash, salt);
-    setNewPassword('');
-    setConfirmPassword('');
-    setPwdFeedback({
-      type: 'ok',
-      text: 'Contraseña actualizada de forma segura. Se solicitará en tu próximo inicio de sesión.',
-    });
+    try {
+      await onUpdatePassword(newPassword);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwdFeedback({
+        type: 'ok',
+        text: 'Contraseña actualizada en el servidor de forma segura. Ya puedes usarla desde cualquier navegador o equipo.',
+      });
+    } catch (err) {
+      setPwdFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Error al actualizar la contraseña.',
+      });
+    }
   };
 
   return (
@@ -342,7 +346,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                   type="submit"
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-bold transition-colors"
                 >
-                  {currentUser.passwordHash ? 'Actualizar Contraseña' : 'Establecer Contraseña'}
+                  {currentUser.hasPassword ? 'Actualizar Contraseña' : 'Establecer Contraseña'}
                 </button>
               </div>
             </form>

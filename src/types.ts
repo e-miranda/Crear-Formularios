@@ -125,6 +125,8 @@ export interface AppUser {
   requestedPlanId?: SubscriptionPlanId;
   accountNote?: string;
   passwordResetRequestedAt?: string | null;
+  hasPassword?: boolean;
+  hasActiveRecoveryCode?: boolean;
 }
 
 export type SubscriptionPlanId = 'starter' | 'pro' | 'business' | 'enterprise';

@@ -17,34 +17,25 @@ import {
   ArrowLeft,
   Sparkles,
   Send,
+  Loader2,
 } from 'lucide-react';
-import {
-  AppUser,
-  BillingCycle,
-  RoleDefinition,
-  SubscriptionPlanId,
-} from '../types';
+import type { BillingCycle, SubscriptionPlanId } from '../types';
 import { SUBSCRIPTION_PLANS } from '../mockData';
-import {
-  generateRecoveryCode,
-  generateSaltHex,
-  hashPasswordWithSalt,
-  verifyPasswordHash,
-} from '../utils/authCrypto';
+import type { WorkspacePayload } from '../utils/apiClient';
 
 type AuthMode = 'login' | 'signup' | 'recover' | 'first_run_admin';
 type SignupKind = 'subscribe' | 'request';
 
 interface LoginViewProps {
-  users: AppUser[];
-  roles: RoleDefinition[];
-  onLoginSuccess: (user: AppUser) => void;
+  superadminConfigured: boolean;
+  authStatusLoading: boolean;
+  requestableRoles: Array<{ id: string; name: string }>;
+  onLogin: (email: string, password: string) => Promise<void>;
   onFirstRunAdminSetup: (payload: {
     name: string;
     email: string;
-    passwordHash: string;
-    passwordSalt: string;
-  }) => AppUser;
+    password: string;
+  }) => Promise<void>;
   onRegisterAccount: (payload: {
     kind: SignupKind;
     name: string;
@@ -54,29 +45,26 @@ interface LoginViewProps {
     planId?: SubscriptionPlanId;
     billingCycle?: BillingCycle;
     note?: string;
-    passwordHash: string;
-    passwordSalt: string;
-  }) => { ok: boolean; user?: AppUser; message: string };
-  onRequestPasswordReset: (email: string) => void;
-  onCompletePasswordReset: (
-    email: string,
-    passwordHash: string,
-    passwordSalt: string
-  ) => boolean;
+    password: string;
+  }) => Promise<{ ok: boolean; pending?: boolean; message?: string; workspace?: WorkspacePayload }>;
+  onRequestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string }>;
+  onCompletePasswordReset: (payload: {
+    email: string;
+    code: string;
+    newPassword: string;
+  }) => Promise<{ ok: boolean; message: string }>;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  users,
-  roles,
-  onLoginSuccess,
+  superadminConfigured,
+  authStatusLoading,
+  requestableRoles,
+  onLogin,
   onFirstRunAdminSetup,
   onRegisterAccount,
   onRequestPasswordReset,
   onCompletePasswordReset,
 }) => {
-  const ownerUser = users.find((u) => u.role === 'owner');
-  const ownerHasPassword = Boolean(ownerUser?.passwordHash && ownerUser?.passwordSalt);
-
   const [mode, setMode] = useState<AuthMode>('login');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -87,7 +75,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // First-run Superadmin setup fields (visible only when no owner password exists yet)
+  // First-run Superadmin setup fields (only when server confirms no Superadmin password exists)
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -98,18 +86,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regDepartment, setRegDepartment] = useState('');
-  const [regRole, setRegRole] = useState('creator');
+  const [regRole, setRegRole] = useState(requestableRoles[0]?.id || 'creator');
   const [regPlanId, setRegPlanId] = useState<SubscriptionPlanId>('pro');
   const [regBillingCycle, setRegBillingCycle] = useState<BillingCycle>('monthly');
   const [regNote, setRegNote] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
 
-  // Password recovery fields (non-enumerating, in-memory verification code)
+  // Password recovery fields (server-verified 6-digit code issued by Superadmin)
   const [recEmail, setRecEmail] = useState('');
   const [recStep, setRecStep] = useState<'request' | 'verify'>('request');
-  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
-  const [codeExpiresAt, setCodeExpiresAt] = useState<number>(0);
   const [recCodeInput, setRecCodeInput] = useState('');
   const [recNewPassword, setRecNewPassword] = useState('');
   const [recConfirmPassword, setRecConfirmPassword] = useState('');
@@ -125,43 +111,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setErrorMsg(null);
     setInfoMsg(null);
 
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail || !password) {
+    if (!email.trim() || !password) {
       setErrorMsg('Ingresa tu correo electrónico y contraseña.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const candidate = users.find(
-        (u) => u.email.trim().toLowerCase() === normalizedEmail
+      await onLogin(email.trim().toLowerCase(), password);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'No fue posible validar el acceso. Intenta nuevamente.'
       );
-
-      if (!candidate || !candidate.passwordHash || !candidate.passwordSalt) {
-        setErrorMsg(
-          'Credenciales inválidas o cuenta sin contraseña asignada. Verifica tus datos, usa "Recuperar clave" o solicita acceso al Superadmin.'
-        );
-        setIsSubmitting(false);
-        return;
-      }
-
-      const valid = await verifyPasswordHash(
-        password,
-        candidate.passwordSalt,
-        candidate.passwordHash
-      );
-
-      if (!valid) {
-        setErrorMsg(
-          'Credenciales inválidas. Verifica tu correo electrónico y contraseña.'
-        );
-        setIsSubmitting(false);
-        return;
-      }
-
-      onLoginSuccess(candidate);
-    } catch {
-      setErrorMsg('No fue posible validar el acceso. Intenta nuevamente.');
     } finally {
       setIsSubmitting(false);
     }
@@ -186,17 +149,15 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     setIsSubmitting(true);
     try {
-      const salt = generateSaltHex();
-      const hash = await hashPasswordWithSalt(adminPassword, salt);
-      const updatedOwner = onFirstRunAdminSetup({
+      await onFirstRunAdminSetup({
         name: adminName.trim(),
         email: adminEmail.trim().toLowerCase(),
-        passwordHash: hash,
-        passwordSalt: salt,
+        password: adminPassword,
       });
-      onLoginSuccess(updatedOwner);
-    } catch {
-      setErrorMsg('Error al configurar la cuenta inicial.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Error al configurar la cuenta inicial.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -222,9 +183,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     setIsSubmitting(true);
     try {
-      const salt = generateSaltHex();
-      const hash = await hashPasswordWithSalt(regPassword, salt);
-      const res = onRegisterAccount({
+      const res = await onRegisterAccount({
         kind: signupKind,
         name: regName.trim(),
         email: regEmail.trim().toLowerCase(),
@@ -233,19 +192,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
         planId: signupKind === 'subscribe' ? regPlanId : undefined,
         billingCycle: signupKind === 'subscribe' ? regBillingCycle : undefined,
         note: regNote.trim() || undefined,
-        passwordHash: hash,
-        passwordSalt: salt,
+        password: regPassword,
       });
 
-      if (!res.ok) {
-        setErrorMsg(res.message);
-        setIsSubmitting(false);
-        return;
-      }
-
-      if (signupKind === 'subscribe' && res.user) {
-        onLoginSuccess(res.user);
-      } else {
+      if (res.pending && res.message) {
         setInfoMsg(res.message);
         setRegName('');
         setRegEmail('');
@@ -254,14 +204,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
         setRegPassword('');
         setRegConfirm('');
       }
-    } catch {
-      setErrorMsg('Ocurrió un error al procesar tu solicitud.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Ocurrió un error al procesar tu solicitud.'
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleRequestRecovery = (e: React.FormEvent) => {
+  const handleRequestRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
@@ -272,14 +224,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
       return;
     }
 
-    const code = generateRecoveryCode();
-    setGeneratedCode(code);
-    setCodeExpiresAt(Date.now() + 10 * 60 * 1000);
-    onRequestPasswordReset(normalized);
-    setRecStep('verify');
-    setInfoMsg(
-      'Si el correo corresponde a una cuenta registrada, se generó un código temporal de verificación válido por 10 minutos.'
-    );
+    setIsSubmitting(true);
+    try {
+      const res = await onRequestPasswordReset(normalized);
+      setRecStep('verify');
+      setInfoMsg(res.message);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Error al solicitar la recuperación.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleConfirmRecovery = async (e: React.FormEvent) => {
@@ -287,23 +243,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setErrorMsg(null);
     setInfoMsg(null);
 
-    if (!generatedCode || Date.now() > codeExpiresAt) {
-      setErrorMsg('El código de verificación ha expirado. Solicita uno nuevo.');
-      setRecStep('request');
-      setGeneratedCode(null);
+    if (!/^\d{6}$/.test(recCodeInput.trim())) {
+      setErrorMsg('Ingresa el código numérico de 6 dígitos emitido por el Superadmin.');
       return;
     }
-
-    if (recCodeInput.trim() !== generatedCode) {
-      setErrorMsg('El código de verificación es incorrecto.');
-      return;
-    }
-
     if (recNewPassword.length < 6) {
       setErrorMsg('La nueva contraseña debe tener al menos 6 caracteres.');
       return;
     }
-
     if (recNewPassword !== recConfirmPassword) {
       setErrorMsg('Las contraseñas ingresadas no coinciden.');
       return;
@@ -311,23 +258,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     setIsSubmitting(true);
     try {
-      const salt = generateSaltHex();
-      const hash = await hashPasswordWithSalt(recNewPassword, salt);
-      const updated = onCompletePasswordReset(
-        recEmail.trim().toLowerCase(),
-        hash,
-        salt
-      );
-
-      if (!updated) {
-        setErrorMsg(
-          'No fue posible restablecer la contraseña con el correo indicado. Contacta al Superadmin.'
-        );
-        setIsSubmitting(false);
-        return;
-      }
-
-      setGeneratedCode(null);
+      const res = await onCompletePasswordReset({
+        email: recEmail.trim().toLowerCase(),
+        code: recCodeInput.trim(),
+        newPassword: recNewPassword,
+      });
       setRecCodeInput('');
       setRecNewPassword('');
       setRecConfirmPassword('');
@@ -335,19 +270,15 @@ export const LoginView: React.FC<LoginViewProps> = ({
       setMode('login');
       setEmail(recEmail.trim().toLowerCase());
       setPassword('');
-      setInfoMsg(
-        'Contraseña restablecida correctamente. Ya puedes iniciar sesión con tu nueva clave.'
+      setInfoMsg(res.message);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Error al actualizar la contraseña.'
       );
-    } catch {
-      setErrorMsg('Error al actualizar la contraseña.');
     } finally {
       setIsSubmitting(false);
     }
   };
-
-  const requestableRoles = roles.filter(
-    (r) => r.id !== 'owner' && r.id !== 'admin'
-  );
 
   return (
     <div className="min-h-screen bg-blue-50/50 flex flex-col justify-center py-8 px-4 sm:px-6">
@@ -387,7 +318,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div>
                   <div className="text-xs font-bold">Control de Acceso Estricto (RBAC)</div>
                   <p className="text-[11px] text-blue-100 mt-0.5">
-                    Cada usuario accede únicamente a los formularios, respuestas y módulos autorizados por el Superadmin.
+                    Cada usuario accede únicamente a los formularios, respuestas y módulos autorizados por el Superadmin desde cualquier navegador o equipo.
                   </p>
                 </div>
               </div>
@@ -475,7 +406,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
             {/* MODE 1: STANDARD CONFIDENTIAL LOGIN */}
             {mode === 'login' && (
-              <form onSubmit={handleLoginSubmit} className="space-y-4 flex-1 flex flex-col justify-between">
+              <form
+                onSubmit={handleLoginSubmit}
+                className="space-y-4 flex-1 flex flex-col justify-between"
+              >
                 <div className="space-y-4">
                   <div>
                     <h1 className="text-lg font-extrabold text-slate-900">
@@ -486,24 +420,31 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     </p>
                   </div>
 
-                  {!ownerHasPassword && (
-                    <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="text-xs text-blue-950">
-                        <strong className="block font-extrabold">
-                          Configuración Inicial de Administrador
-                        </strong>
-                        <span className="text-[11px] text-blue-800">
-                          Aún no se ha definido una contraseña de Superadmin en este entorno.
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => switchMode('first_run_admin')}
-                        className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0 transition-colors"
-                      >
-                        Activar Superadmin
-                      </button>
+                  {authStatusLoading ? (
+                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-2 text-xs text-blue-900 font-semibold">
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                      <span>Verificando estado del servidor...</span>
                     </div>
+                  ) : (
+                    !superadminConfigured && (
+                      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-xs text-blue-950">
+                          <strong className="block font-extrabold">
+                            Configuración Inicial de Administrador
+                          </strong>
+                          <span className="text-[11px] text-blue-800">
+                            Aún no se ha definido la contraseña maestra del Superadmin en el servidor.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => switchMode('first_run_admin')}
+                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0 transition-colors"
+                        >
+                          Activar Superadmin
+                        </button>
+                      </div>
+                    )
                   )}
 
                   <div>
@@ -570,7 +511,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div className="pt-2 space-y-3">
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || authStatusLoading}
                     className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors border border-blue-700"
                   >
                     <LogIn className="w-4 h-4" />
@@ -591,8 +532,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </form>
             )}
 
-            {/* MODE 1B: FIRST-RUN SUPERADMIN CLAIM (Only before any owner password exists) */}
-            {mode === 'first_run_admin' && !ownerHasPassword && (
+            {/* MODE 1B: FIRST-RUN SUPERADMIN CLAIM (Only before server Superadmin exists) */}
+            {mode === 'first_run_admin' && !superadminConfigured && (
               <form onSubmit={handleFirstRunSubmit} className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -600,7 +541,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       Configuración Inicial de Superadmin
                     </h1>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Define el correo y contraseña maestra del administrador principal.
+                      Define el correo y contraseña maestra. Quedará guardada en el servidor para todos los navegadores y equipos.
                     </p>
                   </div>
                   <button
@@ -676,10 +617,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors border border-emerald-700"
+                  className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors border border-emerald-700"
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Guardar Credenciales de Superadmin e Ingresar</span>
+                  <span>
+                    {isSubmitting
+                      ? 'Guardando en servidor...'
+                      : 'Guardar Credenciales de Superadmin e Ingresar'}
+                  </span>
                 </button>
               </form>
             )}
@@ -907,7 +852,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`w-full py-2.5 px-4 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors ${
+                  className={`w-full py-2.5 px-4 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 ${
                     signupKind === 'subscribe'
                       ? 'bg-emerald-600 hover:bg-emerald-700 border border-emerald-700'
                       : 'bg-blue-600 hover:bg-blue-700 border border-blue-700'
@@ -931,7 +876,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     Recuperar Contraseña
                   </h1>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Restablece tu acceso mediante código temporal de verificación o solicita asistencia al Superadmin.
+                    Notifica al Superadmin para recibir un código temporal de 6 dígitos o restablecer tu clave.
                   </p>
                 </div>
 
@@ -956,33 +901,45 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
                     <button
                       type="submit"
-                      className="w-full py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors border border-red-700"
+                      disabled={isSubmitting}
+                      className="w-full py-2.5 px-4 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors border border-red-700"
                     >
                       <KeyRound className="w-4 h-4" />
-                      <span>Generar Código de Recuperación</span>
+                      <span>Solicitar Recuperación de Clave</span>
                     </button>
+
+                    <div className="text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setRecStep('verify');
+                        }}
+                        className="text-xs font-bold text-blue-700 hover:underline"
+                      >
+                        ¿Ya tienes un código de 6 dígitos? Ingrésalo aquí
+                      </button>
+                    </div>
                   </form>
                 ) : (
                   <form onSubmit={handleConfirmRecovery} className="space-y-3.5">
-                    {generatedCode && (
-                      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-300 text-xs space-y-1">
-                        <div className="font-extrabold text-blue-950">
-                          Código Temporal de Verificación (Sesión Local):
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-lg font-extrabold tracking-widest text-blue-700 bg-white px-3 py-1 rounded border border-blue-200">
-                            {generatedCode}
-                          </span>
-                          <span className="text-[11px] text-slate-600">
-                            Expira en 10 minutos
-                          </span>
-                        </div>
-                      </div>
-                    )}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Correo Electrónico
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={recEmail}
+                        onChange={(e) => setRecEmail(e.target.value)}
+                        placeholder="usuario@empresa.com"
+                        className="w-full px-3 py-2 text-xs border border-blue-200 rounded-lg focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Código de 6 Dígitos
+                        Código de 6 Dígitos (emitido por Superadmin)
                       </label>
                       <input
                         type="text"
@@ -1031,17 +988,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         type="button"
                         onClick={() => {
                           setRecStep('request');
-                          setGeneratedCode(null);
                           setErrorMsg(null);
                         }}
                         className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
                       >
-                        Cambiar Correo
+                        Volver
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors"
+                        className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs font-extrabold flex items-center justify-center gap-2 transition-colors"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>Restablecer Contraseña</span>

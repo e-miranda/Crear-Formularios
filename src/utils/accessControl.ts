@@ -1,5 +1,5 @@
-import { AppUser, RoleDefinition, SubscriptionState } from '../types';
-import { ALL_PERMISSIONS } from '../mockData';
+import type { AppUser, RoleDefinition, SubscriptionState } from '../types.ts';
+import { ALL_PERMISSIONS } from '../mockData.ts';
 
 export interface UserLockEvaluation {
   isLocked: boolean;

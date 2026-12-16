@@ -27,11 +27,7 @@ import {
 import { AppUser, RoleDefinition, SubscriptionState } from '../types';
 import { ALL_PERMISSIONS } from '../mockData';
 import { evaluateUserLockStatus, getEffectivePermissions } from '../utils/accessControl';
-import {
-  generateSaltHex,
-  generateSecurePassword,
-  hashPasswordWithSalt,
-} from '../utils/authCrypto';
+import { generateSecurePassword } from '../utils/authCrypto';
 import { UserAvatar } from './UserAvatar';
 
 interface RolesPermissionsManagerProps {
@@ -41,7 +37,9 @@ interface RolesPermissionsManagerProps {
   globalSubscription?: SubscriptionState;
   onSaveRole: (role: RoleDefinition) => void;
   onDeleteRole: (roleId: string) => void;
-  onSaveUser: (user: AppUser) => void;
+  onSaveUser: (user: AppUser, password?: string) => Promise<void> | void;
+  onSetUserPassword: (userId: string, password: string) => Promise<void>;
+  onGenerateRecoveryCode: (userId: string) => Promise<{ code: string; expiresAt: string }>;
   onDeleteUser: (userId: string) => void;
 }
 
@@ -53,6 +51,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
   onSaveRole,
   onDeleteRole,
   onSaveUser,
+  onSetUserPassword,
+  onGenerateRecoveryCode,
   onDeleteUser,
 }) => {
   const [activeSubtab, setActiveSubtab] = useState<'users' | 'roles' | 'matrix'>('users');
@@ -77,6 +77,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
   const [showPwdInput, setShowPwdInput] = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
   const [pwdCopied, setPwdCopied] = useState(false);
+  const [issuedRecovery, setIssuedRecovery] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [recoveryCopied, setRecoveryCopied] = useState(false);
 
   const [userModalPwd, setUserModalPwd] = useState('');
   const [userModalPwdConfirm, setUserModalPwdConfirm] = useState('');
@@ -136,6 +138,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
     setShowPwdInput(false);
     setPwdError(null);
     setPwdCopied(false);
+    setIssuedRecovery(null);
+    setRecoveryCopied(false);
   };
 
   const handleSaveUserPassword = async (e: React.FormEvent) => {
@@ -152,15 +156,24 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
       return;
     }
 
-    const salt = generateSaltHex();
-    const hash = await hashPasswordWithSalt(pwdInput, salt);
-    onSaveUser({
-      ...passwordModalUser,
-      passwordHash: hash,
-      passwordSalt: salt,
-      passwordResetRequestedAt: null,
-    });
-    setPasswordModalUser(null);
+    try {
+      await onSetUserPassword(passwordModalUser.id, pwdInput);
+      setPasswordModalUser(null);
+    } catch (err) {
+      setPwdError(err instanceof Error ? err.message : 'Error al guardar la contraseña.');
+    }
+  };
+
+  const handleIssueRecoveryCode = async () => {
+    if (!passwordModalUser) return;
+    setPwdError(null);
+    try {
+      const issued = await onGenerateRecoveryCode(passwordModalUser.id);
+      setIssuedRecovery(issued);
+      setRecoveryCopied(false);
+    } catch (err) {
+      setPwdError(err instanceof Error ? err.message : 'No se pudo generar el código.');
+    }
   };
 
   const handleApprovePendingUser = (user: AppUser) => {
@@ -383,7 +396,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                           <div>
                             <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                               <span>{user.name}</span>
-                              {user.passwordHash ? (
+                              {user.hasPassword ? (
                                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
                                   Clave activa
                                 </span>
@@ -395,6 +408,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                               {user.passwordResetRequestedAt && (
                                 <span className="px-1.5 py-0.2 rounded bg-blue-600 text-white text-[10px] font-bold">
                                   Solicitó recuperación
+                                </span>
+                              )}
+                              {user.hasActiveRecoveryCode && (
+                                <span className="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[10px] font-bold">
+                                  Código activo
                                 </span>
                               )}
                             </div>
@@ -942,9 +960,9 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 e.preventDefault();
                 setUserModalError(null);
 
-                let nextUser: AppUser = { ...editingUser };
-                if (userModalPwd.trim().length > 0) {
-                  if (userModalPwd.length < 6) {
+                const pwdTrimmed = userModalPwd.trim();
+                if (pwdTrimmed.length > 0) {
+                  if (pwdTrimmed.length < 6) {
                     setUserModalError('La contraseña debe tener al menos 6 caracteres.');
                     return;
                   }
@@ -952,18 +970,16 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     setUserModalError('Las contraseñas ingresadas no coinciden.');
                     return;
                   }
-                  const salt = generateSaltHex();
-                  const hash = await hashPasswordWithSalt(userModalPwd, salt);
-                  nextUser = {
-                    ...nextUser,
-                    passwordHash: hash,
-                    passwordSalt: salt,
-                    passwordResetRequestedAt: null,
-                  };
                 }
 
-                onSaveUser(nextUser);
-                setEditingUser(null);
+                try {
+                  await onSaveUser(editingUser, pwdTrimmed.length > 0 ? userModalPwd : undefined);
+                  setEditingUser(null);
+                } catch (err) {
+                  setUserModalError(
+                    err instanceof Error ? err.message : 'Error al guardar el usuario.'
+                  );
+                }
               }}
               className="p-6 space-y-3 text-xs"
             >
@@ -1216,6 +1232,44 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   placeholder="Repite la contraseña"
                   className="w-full px-3 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
                 />
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-blue-950">
+                    Código de recuperación (15 min):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleIssueRecoveryCode}
+                    className="px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 border border-red-300 text-red-800 font-bold text-[11px]"
+                  >
+                    Generar Código 6 Dígitos
+                  </button>
+                </div>
+
+                {issuedRecovery && (
+                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-300 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] font-bold text-emerald-800 uppercase">
+                        Compártelo con el usuario:
+                      </div>
+                      <div className="font-mono text-base font-extrabold tracking-widest text-emerald-950">
+                        {issuedRecovery.code}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(issuedRecovery.code);
+                        setRecoveryCopied(true);
+                      }}
+                      className="px-2.5 py-1 rounded bg-white border border-emerald-300 text-emerald-800 font-bold text-[11px]"
+                    >
+                      {recoveryCopied ? 'Copiado' : 'Copiar'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

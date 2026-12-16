@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Lock, CalendarOff, Clock, LogOut, AlertTriangle } from 'lucide-react';
-import {
+import type {
   Form,
   FormSubmission,
   AppUser,
@@ -10,20 +10,16 @@ import {
   SubscriptionInvoice,
   SubscriptionPlan,
   BillingCycle,
+  SubscriptionPlanId,
 } from './types';
 import {
   INITIAL_FORMS,
-  INITIAL_SUBMISSIONS,
-  INITIAL_USERS,
-  INITIAL_ROLES,
   INITIAL_SUBSCRIPTION,
-  INITIAL_PAYMENT_METHODS,
-  INITIAL_INVOICES,
   SUBSCRIPTION_PLANS,
-  ALL_PERMISSIONS,
 } from './mockData';
-import { getEffectivePermissions, evaluateUserLockStatus } from './utils/accessControl';
+import type { UserLockEvaluation } from './utils/accessControl';
 import { downloadPostgresDatabase } from './utils/postgresGenerator';
+import { api, ApiError, type WorkspacePayload } from './utils/apiClient';
 import { Navbar, NavbarTab } from './components/Navbar';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FormBuilder } from './components/FormBuilder/FormBuilder';
@@ -35,137 +31,86 @@ import { UserProfileView } from './components/UserProfileView';
 import { UserAvatar } from './components/UserAvatar';
 
 export default function App() {
-  const [forms, setForms] = useState<Form[]>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_forms');
-      return saved ? JSON.parse(saved) : INITIAL_FORMS;
-    } catch {
-      return INITIAL_FORMS;
-    }
+  // Server-driven public auth status (no user PII)
+  const [authStatusLoading, setAuthStatusLoading] = useState(true);
+  const [superadminConfigured, setSuperadminConfigured] = useState(true);
+  const [requestableRoles, setRequestableRoles] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
+
+  // Signed Bearer token kept strictly in React memory (never localStorage/sessionStorage)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [activeUser, setActiveUser] = useState<AppUser | null>(null);
+  const [userPermissions, setUserPermissions] = useState<string[]>([]);
+  const [userLockStatus, setUserLockStatus] = useState<UserLockEvaluation>({
+    isLocked: false,
+    reason: null,
+    detail: '',
   });
 
-  const [submissions, setSubmissions] = useState<FormSubmission[]>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_submissions');
-      return saved ? JSON.parse(saved) : INITIAL_SUBMISSIONS;
-    } catch {
-      return INITIAL_SUBMISSIONS;
-    }
-  });
+  // Server-persisted workspace state
+  const [forms, setForms] = useState<Form[]>([]);
+  const [submissions, setSubmissions] = useState<FormSubmission[]>([]);
+  const [roles, setRoles] = useState<RoleDefinition[]>([]);
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [subscription, setSubscription] = useState<SubscriptionState>(INITIAL_SUBSCRIPTION);
+  const [paymentMethods, setPaymentMethods] = useState<SavedPaymentMethod[]>([]);
+  const [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
 
-  const [roles, setRoles] = useState<RoleDefinition[]>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_roles');
-      if (saved) {
-        const parsed: RoleDefinition[] = JSON.parse(saved);
-        const allPermKeys = ALL_PERMISSIONS.map((p) => p.key);
-        return parsed.map((r) => {
-          if (r.id === 'owner') {
-            return {
-              ...r,
-              name: r.name.includes('Superadmin') ? r.name : 'Superadmin (Control Total)',
-              badgeBg: 'bg-red-600',
-              badgeText: 'text-white',
-              badgeBorder: 'border-red-700',
-              permissions: allPermKeys,
-            };
-          }
-          if (r.id === 'admin') {
-            const nextPerms = Array.from(new Set([...r.permissions, 'billing.manage', 'templates.view']));
-            return {
-              ...r,
-              badgeBg: 'bg-blue-600',
-              badgeText: 'text-white',
-              badgeBorder: 'border-blue-700',
-              permissions: nextPerms,
-            };
-          }
-          if (r.id === 'creator' && !r.permissions.includes('templates.view')) {
-            return {
-              ...r,
-              badgeBg: 'bg-emerald-600',
-              badgeText: 'text-white',
-              badgeBorder: 'border-emerald-700',
-              permissions: [...r.permissions, 'templates.view'],
-            };
-          }
-          return r;
-        });
-      }
-      return INITIAL_ROLES;
-    } catch {
-      return INITIAL_ROLES;
-    }
-  });
-
-  const [users, setUsers] = useState<AppUser[]>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_users');
-      if (saved) {
-        const parsed: AppUser[] = JSON.parse(saved);
-        const normalized = parsed.map((u) => ({
-          ...u,
-          status: u.status || 'active',
-        }));
-        const hasUsr6 = normalized.some((u) => u.id === 'usr-6');
-        const sampleExpired = INITIAL_USERS.find((u) => u.id === 'usr-6');
-        return !hasUsr6 && sampleExpired ? [...normalized, sampleExpired] : normalized;
-      }
-      return INITIAL_USERS;
-    } catch {
-      return INITIAL_USERS;
-    }
-  });
-
-  const [subscription, setSubscription] = useState<SubscriptionState>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_subscription');
-      return saved ? JSON.parse(saved) : INITIAL_SUBSCRIPTION;
-    } catch {
-      return INITIAL_SUBSCRIPTION;
-    }
-  });
-
-  const [paymentMethods, setPaymentMethods] = useState<SavedPaymentMethod[]>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_payment_methods');
-      return saved ? JSON.parse(saved) : INITIAL_PAYMENT_METHODS;
-    } catch {
-      return INITIAL_PAYMENT_METHODS;
-    }
-  });
-
-  const [invoices, setInvoices] = useState<SubscriptionInvoice[]>(() => {
-    try {
-      const saved = localStorage.getItem('formcraft_invoices');
-      return saved ? JSON.parse(saved) : INITIAL_INVOICES;
-    } catch {
-      return INITIAL_INVOICES;
-    }
-  });
-
-  // Session held in React memory (null = logged out -> shows LoginView)
-  const [authenticatedUserId, setAuthenticatedUserId] = useState<string | null>(null);
   const [currentTab, setCurrentTab] = useState<NavbarTab>('admin');
-  const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || 'form-1');
+  const [activeFormId, setActiveFormId] = useState<string>('');
   const [accessBanner, setAccessBanner] = useState<string | null>(null);
 
-  const activeUser = useMemo<AppUser | null>(() => {
-    if (!authenticatedUserId) return null;
-    return users.find((u) => u.id === authenticatedUserId) || null;
-  }, [users, authenticatedUserId]);
+  const fetchAuthStatus = useCallback(async () => {
+    setAuthStatusLoading(true);
+    try {
+      const status = await api.getAuthStatus();
+      setSuperadminConfigured(status.superadminConfigured);
+      setRequestableRoles(status.requestableRoles || []);
+    } catch (err) {
+      console.error('Failed to load auth status:', err);
+    } finally {
+      setAuthStatusLoading(false);
+    }
+  }, []);
 
-  const userPermissions = useMemo<string[]>(
-    () => (activeUser ? getEffectivePermissions(activeUser, roles) : []),
-    [activeUser, roles]
-  );
+  useEffect(() => {
+    fetchAuthStatus();
+  }, [fetchAuthStatus]);
 
-  const userLockStatus = useMemo(
-    () =>
-      activeUser
-        ? evaluateUserLockStatus(activeUser, subscription)
-        : { isLocked: false, reason: null, detail: '' },
-    [activeUser, subscription]
+  const applyWorkspace = useCallback((workspace: WorkspacePayload) => {
+    setActiveUser(workspace.user);
+    setUserPermissions(workspace.permissions || []);
+    setUserLockStatus(
+      workspace.lockStatus || { isLocked: false, reason: null, detail: '' }
+    );
+    setRoles(workspace.roles || []);
+    setUsers(workspace.users || []);
+    setForms(workspace.forms || []);
+    setSubmissions(workspace.submissions || []);
+    setSubscription(workspace.subscription || INITIAL_SUBSCRIPTION);
+    setPaymentMethods(workspace.paymentMethods || []);
+    setInvoices(workspace.invoices || []);
+    setActiveFormId((prev) => {
+      if (prev && workspace.forms.some((f) => f.id === prev)) return prev;
+      return workspace.forms[0]?.id || '';
+    });
+  }, []);
+
+  const handleApiError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthToken(null);
+        setActiveUser(null);
+        setAccessBanner(null);
+        fetchAuthStatus();
+        return;
+      }
+      setAccessBanner(
+        err instanceof Error ? err.message : 'Error al sincronizar con el servidor.'
+      );
+    },
+    [fetchAuthStatus]
   );
 
   const canAccessTab = (tab: NavbarTab, perms: string[]): boolean => {
@@ -185,235 +130,91 @@ export default function App() {
     }
   }, [activeUser, userPermissions, currentTab]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_forms', JSON.stringify(forms));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [forms]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_submissions', JSON.stringify(submissions));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [submissions]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_roles', JSON.stringify(roles));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [roles]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_users', JSON.stringify(users));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [users]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_subscription', JSON.stringify(subscription));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [subscription]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_payment_methods', JSON.stringify(paymentMethods));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [paymentMethods]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('formcraft_invoices', JSON.stringify(invoices));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [invoices]);
-
   const activeForm = forms.find((f) => f.id === activeFormId) || forms[0] || INITIAL_FORMS[0];
   const activePlan =
     SUBSCRIPTION_PLANS.find((p) => p.id === subscription.planId) || SUBSCRIPTION_PLANS[0];
 
-  const handleLoginSuccess = (user: AppUser) => {
+  // =========================================================================
+  // AUTH HANDLERS
+  // =========================================================================
+
+  const handleLogin = async (email: string, password: string) => {
+    const res = await api.login({ email, password });
+    setAuthToken(res.token);
+    applyWorkspace(res.workspace);
+    setSuperadminConfigured(true);
     setAccessBanner(null);
-    setAuthenticatedUserId(user.id);
     setCurrentTab('admin');
   };
 
-  const handleFirstRunAdminSetup = (payload: {
+  const handleFirstRunAdminSetup = async (payload: {
     name: string;
     email: string;
-    passwordHash: string;
-    passwordSalt: string;
-  }): AppUser => {
-    const existingOwner = users.find((u) => u.role === 'owner');
-    if (existingOwner && existingOwner.passwordHash) {
-      return existingOwner;
-    }
-
-    const updatedOwner: AppUser = existingOwner
-      ? {
-          ...existingOwner,
-          name: payload.name,
-          email: payload.email,
-          passwordHash: payload.passwordHash,
-          passwordSalt: payload.passwordSalt,
-          status: 'active',
-          passwordResetRequestedAt: null,
-        }
-      : {
-          id: `usr-${Date.now()}`,
-          name: payload.name,
-          email: payload.email,
-          role: 'owner',
-          avatar: '',
-          department: 'Dirección General',
-          status: 'active',
-          subscriptionExpiresAt: null,
-          passwordHash: payload.passwordHash,
-          passwordSalt: payload.passwordSalt,
-        };
-
-    setUsers((prev) =>
-      existingOwner
-        ? prev.map((u) => (u.id === existingOwner.id ? updatedOwner : u))
-        : [updatedOwner, ...prev]
-    );
-    return updatedOwner;
+    password: string;
+  }) => {
+    const res = await api.setupSuperadmin(payload);
+    setAuthToken(res.token);
+    applyWorkspace(res.workspace);
+    setSuperadminConfigured(true);
+    setAccessBanner(null);
+    setCurrentTab('admin');
   };
 
-  const handleRegisterAccount = (payload: {
+  const handleRegisterAccount = async (payload: {
     kind: 'subscribe' | 'request';
     name: string;
     email: string;
     department: string;
     requestedRole: string;
-    planId?: SubscriptionState['planId'];
+    planId?: SubscriptionPlanId;
     billingCycle?: BillingCycle;
     note?: string;
-    passwordHash: string;
-    passwordSalt: string;
-  }): { ok: boolean; user?: AppUser; message: string } => {
-    const normalizedEmail = payload.email.trim().toLowerCase();
-    const exists = users.some(
-      (u) => u.email.trim().toLowerCase() === normalizedEmail
-    );
-    if (exists) {
-      return {
-        ok: false,
-        message:
-          'No fue posible completar el registro con ese correo. Si ya tienes cuenta, inicia sesión o recupera tu clave.',
-      };
+    password: string;
+  }) => {
+    const res = await api.register(payload);
+    if (res.token && res.workspace) {
+      setAuthToken(res.token);
+      applyWorkspace(res.workspace);
+      setAccessBanner(null);
+      setCurrentTab('admin');
     }
-
-    const safeRole =
-      payload.requestedRole === 'owner' || payload.requestedRole === 'admin'
-        ? 'creator'
-        : payload.requestedRole;
-
-    const now = new Date();
-    const periodEnd = new Date(now);
-    if (payload.billingCycle === 'annual') {
-      periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-    } else {
-      periodEnd.setMonth(periodEnd.getMonth() + 1);
-    }
-
-    const isSubscription = payload.kind === 'subscribe';
-    const newUser: AppUser = {
-      id: `usr-${Date.now()}`,
-      name: payload.name,
-      email: normalizedEmail,
-      role: isSubscription ? 'creator' : safeRole,
-      avatar: '',
-      department: payload.department,
-      status: isSubscription ? 'active' : 'inactive',
-      pendingApproval: !isSubscription,
-      requestedRole: safeRole,
-      requestedPlanId: payload.planId,
-      accountNote: payload.note,
-      subscriptionExpiresAt: periodEnd.toISOString(),
-      passwordHash: payload.passwordHash,
-      passwordSalt: payload.passwordSalt,
-    };
-
-    setUsers((prev) => [...prev, newUser]);
-
-    if (isSubscription && payload.planId) {
-      setSubscription({
-        planId: payload.planId,
-        billingCycle: payload.billingCycle || 'monthly',
-        status: 'active',
-        currentPeriodEnd: periodEnd.toISOString(),
-        autoRenew: true,
-      });
-      return {
-        ok: true,
-        user: newUser,
-        message: 'Suscripción activada correctamente.',
-      };
-    }
-
-    return {
-      ok: true,
-      message:
-        'Solicitud enviada correctamente. El Superadmin revisará y activará tu cuenta corporativa.',
-    };
+    return res;
   };
 
-  const handleRequestPasswordReset = (targetEmail: string) => {
-    const normalized = targetEmail.trim().toLowerCase();
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.email.trim().toLowerCase() === normalized
-          ? { ...u, passwordResetRequestedAt: new Date().toISOString() }
-          : u
-      )
-    );
+  const handleRequestPasswordReset = async (email: string) => {
+    return api.requestPasswordRecovery(email);
   };
 
-  const handleCompletePasswordReset = (
-    targetEmail: string,
-    passwordHash: string,
-    passwordSalt: string
-  ): boolean => {
-    const normalized = targetEmail.trim().toLowerCase();
-    const exists = users.some(
-      (u) => u.email.trim().toLowerCase() === normalized
-    );
-    if (!exists) return false;
-
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.email.trim().toLowerCase() === normalized
-          ? {
-              ...u,
-              passwordHash,
-              passwordSalt,
-              passwordResetRequestedAt: null,
-            }
-          : u
-      )
-    );
-    return true;
+  const handleCompletePasswordReset = async (payload: {
+    email: string;
+    code: string;
+    newPassword: string;
+  }) => {
+    return api.confirmPasswordRecovery(payload);
   };
 
-  const handleLogout = () => {
-    setAuthenticatedUserId(null);
+  const handleLogout = async () => {
+    const token = authToken;
+    setAuthToken(null);
+    setActiveUser(null);
+    setUserPermissions([]);
+    setForms([]);
+    setSubmissions([]);
+    setUsers([]);
+    setRoles([]);
+    setPaymentMethods([]);
+    setInvoices([]);
     setAccessBanner(null);
     setCurrentTab('admin');
+    if (token) {
+      await api.logout(token).catch(() => {});
+    }
+    fetchAuthStatus();
   };
+
+  // =========================================================================
+  // NAVIGATION & POSTGRES DOWNLOAD
+  // =========================================================================
 
   const handleSelectTab = (tab: NavbarTab) => {
     setAccessBanner(null);
@@ -442,8 +243,12 @@ export default function App() {
     });
   };
 
-  const handleCreateNewForm = () => {
-    if (!activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
+  // =========================================================================
+  // WORKSPACE MUTATION HANDLERS (PERSISTED ON SERVER)
+  // =========================================================================
+
+  const handleCreateNewForm = async () => {
+    if (!authToken || !activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
       setAccessBanner('Tu rol actual no tiene permiso para crear formularios.');
       return;
     }
@@ -497,20 +302,28 @@ export default function App() {
       ],
     };
 
-    setForms([newForm, ...forms]);
-    setActiveFormId(newId);
-    setCurrentTab('builder');
+    try {
+      const res = await api.createForm(authToken, newForm);
+      applyWorkspace(res.workspace);
+      setActiveFormId(newId);
+      setCurrentTab('builder');
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleSaveForm = (updatedForm: Form) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('forms.edit')) return;
-    setForms((prev) =>
-      prev.map((f) => (f.id === updatedForm.id ? updatedForm : f))
-    );
+  const handleSaveForm = async (updatedForm: Form) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('forms.edit')) return;
+    try {
+      const res = await api.updateForm(authToken, updatedForm);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleDuplicateForm = (formToClone: Form) => {
-    if (!activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) return;
+  const handleDuplicateForm = async (formToClone: Form) => {
+    if (!authToken || !activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) return;
     const clonedId = `form-${Date.now()}`;
     const clonedForm: Form = {
       ...formToClone,
@@ -523,28 +336,33 @@ export default function App() {
       creatorId: activeUser.id,
       creatorName: activeUser.name,
     };
-    setForms([clonedForm, ...forms]);
-    setActiveFormId(clonedId);
+    try {
+      const res = await api.createForm(authToken, clonedForm);
+      applyWorkspace(res.workspace);
+      setActiveFormId(clonedId);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleDeleteForm = (formId: string) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('forms.delete')) return;
+  const handleDeleteForm = async (formId: string) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('forms.delete')) return;
     if (forms.length <= 1) {
       setAccessBanner('Debe existir al menos un formulario en el sistema.');
       return;
     }
     if (confirm('¿Estás seguro de que deseas eliminar este formulario y sus respuestas asociadas?')) {
-      setForms((prev) => prev.filter((f) => f.id !== formId));
-      setSubmissions((prev) => prev.filter((s) => s.formId !== formId));
-      if (activeFormId === formId) {
-        const remaining = forms.filter((f) => f.id !== formId);
-        setActiveFormId(remaining[0]?.id || '');
+      try {
+        const res = await api.deleteForm(authToken, formId);
+        applyWorkspace(res.workspace);
+      } catch (err) {
+        handleApiError(err);
       }
     }
   };
 
-  const handleSelectTemplate = (templateType: string) => {
-    if (!activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
+  const handleSelectTemplate = async (templateType: string) => {
+    if (!authToken || !activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
       setAccessBanner('Tu rol actual requiere permiso forms.create para usar plantillas.');
       return;
     }
@@ -592,184 +410,190 @@ export default function App() {
       fields: sampleFields,
     };
 
-    setForms([newForm, ...forms]);
-    setActiveFormId(newId);
-    setCurrentTab('builder');
+    try {
+      const res = await api.createForm(authToken, newForm);
+      applyWorkspace(res.workspace);
+      setActiveFormId(newId);
+      setCurrentTab('builder');
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleNewSubmission = (submission: FormSubmission) => {
-    if (userLockStatus.isLocked) return;
-    setSubmissions([submission, ...submissions]);
-    setForms((prev) =>
-      prev.map((f) =>
-        f.id === submission.formId
-          ? { ...f, submissionCount: f.submissionCount + 1 }
-          : f
-      )
-    );
+  const handleNewSubmission = async (submission: FormSubmission) => {
+    if (!authToken || userLockStatus.isLocked) return;
+    try {
+      const res = await api.createSubmission(authToken, submission);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleUpdateSubmissionStatus = (
+  const handleUpdateSubmissionStatus = async (
     submissionId: string,
     status: FormSubmission['status']
   ) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('submissions.change_status')) return;
-    setSubmissions((prev) =>
-      prev.map((s) => (s.id === submissionId ? { ...s, status } : s))
-    );
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('submissions.change_status')) return;
+    try {
+      const res = await api.updateSubmissionStatus(authToken, submissionId, status);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleSaveRole = (updatedRole: RoleDefinition) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('roles.manage')) return;
-    setRoles((prev) => {
-      const exists = prev.some((r) => r.id === updatedRole.id);
-      if (exists) {
-        return prev.map((r) => (r.id === updatedRole.id ? updatedRole : r));
-      }
-      return [...prev, updatedRole];
-    });
+  const handleSaveRole = async (updatedRole: RoleDefinition) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('roles.manage')) return;
+    try {
+      const res = await api.saveRole(authToken, updatedRole);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleDeleteRole = (roleId: string) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('roles.manage')) return;
-    setRoles((prev) => prev.filter((r) => r.id !== roleId));
+  const handleDeleteRole = async (roleId: string) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('roles.manage')) return;
+    try {
+      const res = await api.deleteRole(authToken, roleId);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleSaveUser = (updatedUser: AppUser) => {
+  const handleSaveUser = async (updatedUser: AppUser, password?: string) => {
     if (
+      !authToken ||
       userLockStatus.isLocked ||
       (!userPermissions.includes('users.manage') && !userPermissions.includes('roles.manage'))
     ) {
       return;
     }
-    setUsers((prev) => {
-      const exists = prev.some((u) => u.id === updatedUser.id);
-      if (exists) {
-        return prev.map((u) => (u.id === updatedUser.id ? updatedUser : u));
-      }
-      return [...prev, updatedUser];
-    });
+    const res = await api.saveUser(authToken, updatedUser, password);
+    applyWorkspace(res.workspace);
   };
 
-  const handleDeleteUser = (userId: string) => {
+  const handleSetUserPassword = async (userId: string, password: string) => {
     if (
+      !authToken ||
       userLockStatus.isLocked ||
       (!userPermissions.includes('users.manage') && !userPermissions.includes('roles.manage'))
     ) {
       return;
     }
-    if (users.length <= 1) {
-      setAccessBanner('Debe existir al menos un usuario en la plataforma.');
+    const res = await api.setUserPassword(authToken, userId, password);
+    applyWorkspace(res.workspace);
+  };
+
+  const handleGenerateRecoveryCode = async (userId: string) => {
+    if (!authToken) {
+      throw new Error('Sesión no válida.');
+    }
+    const res = await api.generateRecoveryCode(authToken, userId);
+    applyWorkspace(res.workspace);
+    return { code: res.code, expiresAt: res.expiresAt };
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    if (
+      !authToken ||
+      userLockStatus.isLocked ||
+      (!userPermissions.includes('users.manage') && !userPermissions.includes('roles.manage'))
+    ) {
       return;
     }
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
-    if (activeUser?.id === userId) {
-      handleLogout();
+    try {
+      const res = await api.deleteUser(authToken, userId);
+      if (res.deletedSelf || !res.workspace) {
+        await handleLogout();
+      } else {
+        applyWorkspace(res.workspace);
+      }
+    } catch (err) {
+      handleApiError(err);
     }
   };
 
-  const handleChangeSubscription = (
+  const handleChangeSubscription = async (
     nextPlan: SubscriptionPlan,
     cycle: BillingCycle,
     paymentMethod: SavedPaymentMethod,
     saveMethodToVault: boolean
   ) => {
-    if (!activeUser || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
-
-    const now = new Date();
-    const nextEnd = new Date(now);
-    if (cycle === 'annual') {
-      nextEnd.setFullYear(nextEnd.getFullYear() + 1);
-    } else {
-      nextEnd.setMonth(nextEnd.getMonth() + 1);
-    }
-
-    setSubscription({
-      planId: nextPlan.id,
-      billingCycle: cycle,
-      status: 'active',
-      currentPeriodEnd: nextEnd.toISOString(),
-      autoRenew: true,
-    });
-
-    if (saveMethodToVault) {
-      setPaymentMethods((prev) => {
-        const exists = prev.some((m) => m.id === paymentMethod.id);
-        if (exists) return prev;
-        return [paymentMethod, ...prev];
-      });
-    }
-
-    const amountUsd =
-      cycle === 'annual' ? nextPlan.annualMonthlyPriceUsd * 12 : nextPlan.monthlyPriceUsd;
-
-    if (amountUsd > 0) {
-      const invNum = `INV-US-${now.getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-      const newInvoice: SubscriptionInvoice = {
-        id: `inv-${Date.now()}`,
-        invoiceNumber: invNum,
-        date: now.toISOString(),
+    if (!authToken || !activeUser || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
+    try {
+      const res = await api.changeSubscription(authToken, {
         planId: nextPlan.id,
-        planName: `${nextPlan.name} (${cycle === 'annual' ? 'Anual' : 'Mensual'})`,
         billingCycle: cycle,
-        amountUsd,
-        paymentMethodSummary: paymentMethod.label,
-        paymentType: paymentMethod.type,
-        status: 'paid',
-        billingEmail: activeUser.email,
-      };
-      setInvoices((prev) => [newInvoice, ...prev]);
+        paymentMethod,
+        saveMethodToVault,
+      });
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
     }
   };
 
-  const handleToggleAutoRenew = () => {
-    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
-    setSubscription((prev) => ({
-      ...prev,
-      autoRenew: !prev.autoRenew,
-      status: !prev.autoRenew ? 'active' : prev.status,
-    }));
+  const handleToggleAutoRenew = async () => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
+    try {
+      const res = await api.toggleAutoRenew(authToken);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleCancelSubscription = () => {
-    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
-    setSubscription((prev) => ({
-      ...prev,
-      autoRenew: false,
-      status: 'canceled',
-    }));
+  const handleCancelSubscription = async () => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
+    try {
+      const res = await api.cancelSubscription(authToken);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleAddPaymentMethod = (method: SavedPaymentMethod) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
-    setPaymentMethods((prev) => [method, ...prev.map((m) => ({ ...m, isDefault: false }))]);
+  const handleAddPaymentMethod = async (method: SavedPaymentMethod) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
+    try {
+      const res = await api.addPaymentMethod(authToken, method);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleSetDefaultPaymentMethod = (methodId: string) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
-    setPaymentMethods((prev) =>
-      prev.map((m) => ({ ...m, isDefault: m.id === methodId }))
-    );
+  const handleSetDefaultPaymentMethod = async (methodId: string) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
+    try {
+      const res = await api.setDefaultPaymentMethod(authToken, methodId);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  const handleDeletePaymentMethod = (methodId: string) => {
-    if (userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
-    setPaymentMethods((prev) => {
-      const filtered = prev.filter((m) => m.id !== methodId);
-      if (filtered.length > 0 && !filtered.some((m) => m.isDefault)) {
-        filtered[0] = { ...filtered[0], isDefault: true };
-      }
-      return filtered;
-    });
+  const handleDeletePaymentMethod = async (methodId: string) => {
+    if (!authToken || userLockStatus.isLocked || !userPermissions.includes('billing.manage')) return;
+    try {
+      const res = await api.deletePaymentMethod(authToken, methodId);
+      applyWorkspace(res.workspace);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
-  // Show Confidential Login screen for all users when unauthenticated
-  if (!activeUser) {
+  // Show Confidential Server-Backed Login screen when unauthenticated
+  if (!activeUser || !authToken) {
     return (
       <LoginView
-        users={users}
-        roles={roles}
-        onLoginSuccess={handleLoginSuccess}
+        superadminConfigured={superadminConfigured}
+        authStatusLoading={authStatusLoading}
+        requestableRoles={requestableRoles}
+        onLogin={handleLogin}
         onFirstRunAdminSetup={handleFirstRunAdminSetup}
         onRegisterAccount={handleRegisterAccount}
         onRequestPasswordReset={handleRequestPasswordReset}
@@ -808,7 +632,7 @@ export default function App() {
         activePlanName={activePlan.name}
       />
 
-      {/* Access Denial Banner */}
+      {/* Access Denial / Server Feedback Banner */}
       {accessBanner && !userLockStatus.isLocked && (
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4">
           <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-red-50 border border-red-300 text-red-900 text-xs font-bold">
@@ -988,6 +812,8 @@ export default function App() {
                   onSaveRole={handleSaveRole}
                   onDeleteRole={handleDeleteRole}
                   onSaveUser={handleSaveUser}
+                  onSetUserPassword={handleSetUserPassword}
+                  onGenerateRecoveryCode={handleGenerateRecoveryCode}
                   onDeleteUser={handleDeleteUser}
                 />
               )}
@@ -1020,14 +846,10 @@ export default function App() {
                 defaultPaymentMethod={defaultPaymentMethod}
                 canManageBilling={userPermissions.includes('billing.manage')}
                 onOpenSubscription={() => handleSelectTab('subscription')}
-                onUpdatePassword={(passwordHash, passwordSalt) => {
-                  setUsers((prev) =>
-                    prev.map((u) =>
-                      u.id === activeUser.id
-                        ? { ...u, passwordHash, passwordSalt }
-                        : u
-                    )
-                  );
+                onUpdatePassword={async (newPassword) => {
+                  if (!authToken) throw new Error('Sesión inválida.');
+                  const res = await api.updateOwnPassword(authToken, newPassword);
+                  applyWorkspace(res.workspace);
                 }}
                 onLogout={handleLogout}
               />
