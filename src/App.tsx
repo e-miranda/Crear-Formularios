@@ -34,12 +34,28 @@ export default function App() {
   // Server-driven public auth status (no user PII)
   const [authStatusLoading, setAuthStatusLoading] = useState(true);
   const [superadminConfigured, setSuperadminConfigured] = useState(true);
+  const [serverStatusError, setServerStatusError] = useState<string | null>(null);
   const [requestableRoles, setRequestableRoles] = useState<
     Array<{ id: string; name: string }>
   >([]);
 
-  // Signed Bearer token kept strictly in React memory (never localStorage/sessionStorage)
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  const SESSION_STORAGE_KEY = 'formcraft_tab_session_token';
+
+  // Signed Bearer token kept in tab sessionStorage + React memory (cleared on logout/401/tab close)
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [restoringSession, setRestoringSession] = useState<boolean>(() => {
+    try {
+      return Boolean(window.sessionStorage.getItem(SESSION_STORAGE_KEY));
+    } catch {
+      return false;
+    }
+  });
   const [activeUser, setActiveUser] = useState<AppUser | null>(null);
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [userLockStatus, setUserLockStatus] = useState<UserLockEvaluation>({
@@ -63,22 +79,42 @@ export default function App() {
 
   const fetchAuthStatus = useCallback(async () => {
     setAuthStatusLoading(true);
+    setServerStatusError(null);
     try {
       const status = await api.getAuthStatus();
       setSuperadminConfigured(status.superadminConfigured);
       setRequestableRoles(status.requestableRoles || []);
     } catch (err) {
       console.error('Failed to load auth status:', err);
+      setServerStatusError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo conectar con el servidor de autenticación.'
+      );
     } finally {
       setAuthStatusLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchAuthStatus();
-  }, [fetchAuthStatus]);
+  const persistTabToken = useCallback((token: string | null) => {
+    setAuthToken(token);
+    try {
+      if (token) {
+        window.sessionStorage.setItem(SESSION_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, []);
 
-  const applyWorkspace = useCallback((workspace: WorkspacePayload) => {
+  const applyWorkspace = useCallback((workspace: WorkspacePayload | undefined) => {
+    if (!workspace || !workspace.user) {
+      throw new Error(
+        'El servidor no devolvió una sesión válida. Verifica que el backend esté activo.'
+      );
+    }
     setActiveUser(workspace.user);
     setUserPermissions(workspace.permissions || []);
     setUserLockStatus(
@@ -97,10 +133,41 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const bootstrap = async () => {
+      await fetchAuthStatus();
+      if (!authToken || activeUser) {
+        if (!cancelled) setRestoringSession(false);
+        return;
+      }
+      try {
+        const ws = await api.getWorkspace(authToken);
+        if (!cancelled) {
+          applyWorkspace(ws);
+        }
+      } catch {
+        if (!cancelled) {
+          persistTabToken(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setRestoringSession(false);
+        }
+      }
+    };
+    bootstrap();
+    return () => {
+      cancelled = true;
+    };
+    // Only run initial bootstrap on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleApiError = useCallback(
     (err: unknown) => {
       if (err instanceof ApiError && err.status === 401) {
-        setAuthToken(null);
+        persistTabToken(null);
         setActiveUser(null);
         setAccessBanner(null);
         fetchAuthStatus();
@@ -110,7 +177,7 @@ export default function App() {
         err instanceof Error ? err.message : 'Error al sincronizar con el servidor.'
       );
     },
-    [fetchAuthStatus]
+    [fetchAuthStatus, persistTabToken]
   );
 
   const canAccessTab = (tab: NavbarTab, perms: string[]): boolean => {
@@ -140,7 +207,7 @@ export default function App() {
 
   const handleLogin = async (email: string, password: string) => {
     const res = await api.login({ email, password });
-    setAuthToken(res.token);
+    persistTabToken(res.token);
     applyWorkspace(res.workspace);
     setSuperadminConfigured(true);
     setAccessBanner(null);
@@ -153,7 +220,7 @@ export default function App() {
     password: string;
   }) => {
     const res = await api.setupSuperadmin(payload);
-    setAuthToken(res.token);
+    persistTabToken(res.token);
     applyWorkspace(res.workspace);
     setSuperadminConfigured(true);
     setAccessBanner(null);
@@ -173,7 +240,7 @@ export default function App() {
   }) => {
     const res = await api.register(payload);
     if (res.token && res.workspace) {
-      setAuthToken(res.token);
+      persistTabToken(res.token);
       applyWorkspace(res.workspace);
       setAccessBanner(null);
       setCurrentTab('admin');
@@ -195,7 +262,7 @@ export default function App() {
 
   const handleLogout = async () => {
     const token = authToken;
-    setAuthToken(null);
+    persistTabToken(null);
     setActiveUser(null);
     setUserPermissions([]);
     setForms([]);
@@ -586,12 +653,24 @@ export default function App() {
     }
   };
 
+  if (restoringSession && authToken && !activeUser) {
+    return (
+      <div className="min-h-screen bg-blue-50/50 flex items-center justify-center p-6">
+        <div className="bg-white border-2 border-blue-200 rounded-xl px-6 py-4 text-xs font-bold text-blue-900 shadow-sm">
+          Restaurando sesión segura...
+        </div>
+      </div>
+    );
+  }
+
   // Show Confidential Server-Backed Login screen when unauthenticated
   if (!activeUser || !authToken) {
     return (
       <LoginView
         superadminConfigured={superadminConfigured}
         authStatusLoading={authStatusLoading}
+        serverStatusError={serverStatusError}
+        onRetryStatus={fetchAuthStatus}
         requestableRoles={requestableRoles}
         onLogin={handleLogin}
         onFirstRunAdminSetup={handleFirstRunAdminSetup}

@@ -29,6 +29,8 @@ type SignupKind = 'subscribe' | 'request';
 interface LoginViewProps {
   superadminConfigured: boolean;
   authStatusLoading: boolean;
+  serverStatusError?: string | null;
+  onRetryStatus?: () => void;
   requestableRoles: Array<{ id: string; name: string }>;
   onLogin: (email: string, password: string) => Promise<void>;
   onFirstRunAdminSetup: (payload: {
@@ -58,6 +60,8 @@ interface LoginViewProps {
 export const LoginView: React.FC<LoginViewProps> = ({
   superadminConfigured,
   authStatusLoading,
+  serverStatusError,
+  onRetryStatus,
   requestableRoles,
   onLogin,
   onFirstRunAdminSetup,
@@ -389,6 +393,24 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-4">
             {/* Global Alerts */}
             <div className="space-y-3">
+              {serverStatusError && (
+                <div className="flex items-start justify-between gap-2 p-3 rounded-lg bg-red-50 border border-red-300 text-red-900 text-xs font-bold">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <span>{serverStatusError}</span>
+                  </div>
+                  {onRetryStatus && (
+                    <button
+                      type="button"
+                      onClick={onRetryStatus}
+                      className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shrink-0"
+                    >
+                      Reintentar
+                    </button>
+                  )}
+                </div>
+              )}
+
               {errorMsg && (
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-300 text-red-800 text-xs font-bold">
                   <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />

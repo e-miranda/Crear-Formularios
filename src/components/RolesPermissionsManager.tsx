@@ -437,11 +437,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                             }
                             className="px-2 py-1 rounded border border-blue-200 bg-white font-bold text-xs text-blue-900"
                           >
-                            {roles.map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {r.name}
-                              </option>
-                            ))}
+                            {roles
+                              .filter((r) => r.id !== 'owner')
+                              .map((r) => (
+                                <option key={r.id} value={r.id}>
+                                  {r.name}
+                                </option>
+                              ))}
                           </select>
                         ) : (
                           <span
@@ -1024,11 +1026,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
                   className="w-full px-3 py-2 border border-blue-200 rounded-md bg-white"
                 >
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
+                  {roles
+                    .filter((r) => (editingUser.role === 'owner' ? r.id === 'owner' : r.id !== 'owner'))
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div>

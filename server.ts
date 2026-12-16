@@ -974,8 +974,8 @@ async function startServer() {
             if (existing.role === 'owner' && !isActorOwner) {
               return { error: 'Solo el Superadmin puede modificar su propia cuenta.' };
             }
-            if (incoming.role === 'owner' && !isActorOwner) {
-              return { error: 'Solo el Superadmin puede asignar el rol Superadmin.' };
+            if (incoming.role === 'owner' && existing.role !== 'owner') {
+              return { error: 'Solo puede existir un Superadmin principal en el sistema.' };
             }
 
             let passwordHash = existing.passwordHash;
@@ -1010,8 +1010,8 @@ async function startServer() {
               passwordResetRequestedAt,
             };
           } else {
-            if (incoming.role === 'owner' && !isActorOwner) {
-              return { error: 'Solo el Superadmin puede crear cuentas Superadmin.' };
+            if (incoming.role === 'owner') {
+              return { error: 'Solo puede existir un Superadmin principal en el sistema.' };
             }
             let passwordHash: string | null = null;
             let passwordSalt: string | null = null;
@@ -1388,12 +1388,19 @@ async function startServer() {
     }
   );
 
+  // Unknown /api routes always return JSON (never fall through to HTML)
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Ruta API no encontrada.' });
+  });
+
   // =========================================================================
   // VITE DEV MIDDLEWARE OR PRODUCTION STATIC ASSETS
   // =========================================================================
 
   const distDir = path.resolve(process.cwd(), 'dist');
-  const shouldServeStatic = IS_PROD && fs.existsSync(path.join(distDir, 'index.html'));
+  const isRender = Boolean(process.env.RENDER);
+  const shouldServeStatic =
+    (IS_PROD || isRender) && fs.existsSync(path.join(distDir, 'index.html'));
 
   if (shouldServeStatic) {
     app.use(express.static(distDir));

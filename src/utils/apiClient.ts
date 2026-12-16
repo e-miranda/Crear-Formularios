@@ -60,7 +60,21 @@ async function requestJson<T>(
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
-  const data = await response.json().catch(() => ({}));
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new ApiError(
+      'El servidor backend (/api) no está activo en este despliegue. En Render debes crear un "Web Service" (Build: npm install && npm run build, Start: npm start) en lugar de "Static Site".',
+      response.status || 503
+    );
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    data = (await response.json()) as Record<string, unknown>;
+  } catch {
+    throw new ApiError('Respuesta inválida del servidor.', response.status || 500);
+  }
+
   if (!response.ok) {
     const msg =
       typeof data?.error === 'string'
