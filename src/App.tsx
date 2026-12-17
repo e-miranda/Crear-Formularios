@@ -29,8 +29,10 @@ import { SubscriptionManager } from './components/SubscriptionManager';
 import { LoginView } from './components/LoginView';
 import { UserProfileView } from './components/UserProfileView';
 import { UserAvatar } from './components/UserAvatar';
+import { useI18n } from './i18n/I18nContext';
 
 export default function App() {
+  const { tr, getLockInfo } = useI18n();
   // Server-driven public auth status (no user PII)
   const [authStatusLoading, setAuthStatusLoading] = useState(true);
   const [superadminConfigured, setSuperadminConfigured] = useState(true);
@@ -89,12 +91,15 @@ export default function App() {
       setServerStatusError(
         err instanceof Error
           ? err.message
-          : 'No se pudo conectar con el servidor de autenticación.'
+          : tr(
+              'No se pudo conectar con el servidor de autenticación.',
+              'Could not connect to the authentication server.'
+            )
       );
     } finally {
       setAuthStatusLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   const persistTabToken = useCallback((token: string | null) => {
     setAuthToken(token);
@@ -112,7 +117,10 @@ export default function App() {
   const applyWorkspace = useCallback((workspace: WorkspacePayload | undefined) => {
     if (!workspace || !workspace.user) {
       throw new Error(
-        'El servidor no devolvió una sesión válida. Verifica que el backend esté activo.'
+        tr(
+          'El servidor no devolvió una sesión válida. Verifica que el backend esté activo.',
+          'The server did not return a valid session. Verify that the backend is running.'
+        )
       );
     }
     setActiveUser(workspace.user);
@@ -131,7 +139,7 @@ export default function App() {
       if (prev && workspace.forms.some((f) => f.id === prev)) return prev;
       return workspace.forms[0]?.id || '';
     });
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,10 +182,12 @@ export default function App() {
         return;
       }
       setAccessBanner(
-        err instanceof Error ? err.message : 'Error al sincronizar con el servidor.'
+        err instanceof Error
+          ? err.message
+          : tr('Error al sincronizar con el servidor.', 'Error syncing with server.')
       );
     },
-    [fetchAuthStatus, persistTabToken]
+    [fetchAuthStatus, persistTabToken, tr]
   );
 
   const canAccessTab = (tab: NavbarTab, perms: string[]): boolean => {
@@ -286,11 +296,16 @@ export default function App() {
   const handleSelectTab = (tab: NavbarTab) => {
     setAccessBanner(null);
     if (userLockStatus.isLocked) {
-      setAccessBanner(userLockStatus.detail);
+      setAccessBanner(activeLockInfo.detail);
       return;
     }
     if (!canAccessTab(tab, userPermissions)) {
-      setAccessBanner('Acceso denegado: tu rol actual no tiene asignado este módulo.');
+      setAccessBanner(
+        tr(
+          'Acceso denegado: tu rol actual no tiene asignado este módulo.',
+          'Access denied: your current role does not have access to this module.'
+        )
+      );
       return;
     }
     setCurrentTab(tab);
@@ -298,7 +313,12 @@ export default function App() {
 
   const handleDownloadPostgres = () => {
     if (userLockStatus.isLocked || !userPermissions.includes('database.view')) {
-      setAccessBanner('Tu rol no tiene permiso para descargar la base de datos PostgreSQL.');
+      setAccessBanner(
+        tr(
+          'Tu rol no tiene permiso para descargar la base de datos PostgreSQL.',
+          'Your role does not have permission to download the PostgreSQL database.'
+        )
+      );
       return;
     }
     downloadPostgresDatabase({
@@ -316,14 +336,19 @@ export default function App() {
 
   const handleCreateNewForm = async () => {
     if (!authToken || !activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
-      setAccessBanner('Tu rol actual no tiene permiso para crear formularios.');
+      setAccessBanner(
+        tr(
+          'Tu rol actual no tiene permiso para crear formularios.',
+          'Your current role does not have permission to create forms.'
+        )
+      );
       return;
     }
     const newId = `form-${Date.now()}`;
     const newForm: Form = {
       id: newId,
-      title: 'Nuevo Formulario Dinámico',
-      description: 'Describe el propósito de este formulario aquí...',
+      title: tr('Nuevo Formulario Dinámico', 'New Dynamic Form'),
+      description: tr('Describe el propósito de este formulario aquí...', 'Describe the purpose of this form here...'),
       status: 'draft',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -337,32 +362,32 @@ export default function App() {
         textColor: '#0f172a',
         borderRadius: 'md',
         fontFamily: 'sans',
-        submitButtonText: 'Enviar Formulario',
-        thankYouTitle: '¡Formulario Enviado con Éxito!',
-        thankYouMessage: 'Hemos registrado tus respuestas de forma segura.',
+        submitButtonText: tr('Enviar Formulario', 'Submit Form'),
+        thankYouTitle: tr('¡Formulario Enviado con Éxito!', 'Form Submitted Successfully!'),
+        thankYouMessage: tr('Hemos registrado tus respuestas de forma segura.', 'We have securely recorded your responses.'),
       },
       fields: [
         {
           id: `f-${Date.now()}-1`,
           type: 'text',
-          label: 'Nombre y Apellido',
-          placeholder: 'Ej. Ana Morales',
+          label: tr('Nombre y Apellido', 'Full Name'),
+          placeholder: tr('Ej. Ana Morales', 'e.g., Jane Doe'),
           required: true,
           width: 'half',
         },
         {
           id: `f-${Date.now()}-2`,
           type: 'email',
-          label: 'Correo Electrónico',
-          placeholder: 'correo@ejemplo.com',
+          label: tr('Correo Electrónico', 'Email Address'),
+          placeholder: tr('correo@ejemplo.com', 'email@example.com'),
           required: true,
           width: 'half',
         },
         {
           id: `f-${Date.now()}-3`,
           type: 'textarea',
-          label: 'Mensaje o Solicitud',
-          placeholder: 'Escriba aquí los detalles...',
+          label: tr('Mensaje o Solicitud', 'Message or Request'),
+          placeholder: tr('Escriba aquí los detalles...', 'Enter details here...'),
           required: false,
           width: 'full',
         },
@@ -395,7 +420,7 @@ export default function App() {
     const clonedForm: Form = {
       ...formToClone,
       id: clonedId,
-      title: `${formToClone.title} (Copia)`,
+      title: `${formToClone.title} (${tr('Copia', 'Copy')})`,
       status: 'draft',
       submissionCount: 0,
       createdAt: new Date().toISOString(),
@@ -415,10 +440,22 @@ export default function App() {
   const handleDeleteForm = async (formId: string) => {
     if (!authToken || userLockStatus.isLocked || !userPermissions.includes('forms.delete')) return;
     if (forms.length <= 1) {
-      setAccessBanner('Debe existir al menos un formulario en el sistema.');
+      setAccessBanner(
+        tr(
+          'Debe existir al menos un formulario en el sistema.',
+          'At least one form must exist in the system.'
+        )
+      );
       return;
     }
-    if (confirm('¿Estás seguro de que deseas eliminar este formulario y sus respuestas asociadas?')) {
+    if (
+      confirm(
+        tr(
+          '¿Estás seguro de que deseas eliminar este formulario y sus respuestas asociadas?',
+          'Are you sure you want to delete this form and its associated submissions?'
+        )
+      )
+    ) {
       try {
         const res = await api.deleteForm(authToken, formId);
         applyWorkspace(res.workspace);
@@ -430,26 +467,43 @@ export default function App() {
 
   const handleSelectTemplate = async (templateType: string) => {
     if (!authToken || !activeUser || userLockStatus.isLocked || !userPermissions.includes('forms.create')) {
-      setAccessBanner('Tu rol actual requiere permiso forms.create para usar plantillas.');
+      setAccessBanner(
+        tr(
+          'Tu rol actual requiere permiso forms.create para usar plantillas.',
+          'Your current role requires forms.create permission to use templates.'
+        )
+      );
       return;
     }
-    let title = 'Formulario desde Plantilla';
-    let desc = 'Formulario generado automáticamente a partir de plantilla.';
+    let title = tr('Formulario desde Plantilla', 'Form from Template');
+    let desc = tr('Formulario generado automáticamente a partir de plantilla.', 'Form automatically generated from a template.');
     const primaryColor = '#2563eb';
     const sampleFields = activeForm.fields;
 
     if (templateType.includes('customer-feedback')) {
-      title = 'Encuesta de Satisfacción de Clientes (NPS)';
-      desc = 'Mide el nivel de recomendación, satisfacción de soporte y comentarios.';
+      title = tr('Encuesta de Satisfacción de Clientes (NPS)', 'Customer Satisfaction Survey (NPS)');
+      desc = tr(
+        'Mide el nivel de recomendación, satisfacción de soporte y comentarios.',
+        'Measures recommendation score, support satisfaction, and feedback.'
+      );
     } else if (templateType.includes('job-application')) {
-      title = 'Postulación de Empleo con CV y Firma';
-      desc = 'Recepción de datos de contacto, años de experiencia, CV en PDF y firma digital.';
+      title = tr('Postulación de Empleo con CV y Firma', 'Job Application with CV & Signature');
+      desc = tr(
+        'Recepción de datos de contacto, años de experiencia, CV en PDF y firma digital.',
+        'Collects contact info, years of experience, PDF resume, and digital signature.'
+      );
     } else if (templateType.includes('event-registration')) {
-      title = 'Registro a Conferencia de Tecnología';
-      desc = 'Inscripción a talleres especializados y confirmación de asistencia.';
+      title = tr('Registro a Conferencia de Tecnología', 'Tech Conference Registration');
+      desc = tr(
+        'Inscripción a talleres especializados y confirmación de asistencia.',
+        'Registration for specialized workshops and attendance confirmation.'
+      );
     } else if (templateType.includes('technical-support')) {
-      title = 'Solicitud de Soporte Técnico y Reporte de Fallas';
-      desc = 'Levantamiento de tickets con asignación de severidad.';
+      title = tr('Solicitud de Soporte Técnico y Reporte de Fallas', 'Technical Support & Issue Report');
+      desc = tr(
+        'Levantamiento de tickets con asignación de severidad.',
+        'Ticket intake with severity assignment.'
+      );
     }
 
     const newId = `form-${Date.now()}`;
@@ -470,9 +524,12 @@ export default function App() {
         textColor: '#0f172a',
         borderRadius: 'md',
         fontFamily: 'sans',
-        submitButtonText: 'Enviar Formulario',
-        thankYouTitle: '¡Muchas gracias!',
-        thankYouMessage: 'Tus respuestas han sido recibidas exitosamente.',
+        submitButtonText: tr('Enviar Formulario', 'Submit Form'),
+        thankYouTitle: tr('¡Muchas gracias!', 'Thank You!'),
+        thankYouMessage: tr(
+          'Tus respuestas han sido recibidas exitosamente.',
+          'Your responses have been successfully received.'
+        ),
       },
       fields: sampleFields,
     };
@@ -657,7 +714,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-blue-50/50 flex items-center justify-center p-6">
         <div className="bg-white border-2 border-blue-200 rounded-xl px-6 py-4 text-xs font-bold text-blue-900 shadow-sm">
-          Restaurando sesión segura...
+          {tr('Restaurando sesión segura...', 'Restoring secure session...')}
         </div>
       </div>
     );
@@ -681,6 +738,8 @@ export default function App() {
     );
   }
 
+  const activeLockInfo = getLockInfo(activeUser, subscription);
+
   const activeUserRole =
     roles.find((r) => r.id === activeUser.role) || {
       id: activeUser.role,
@@ -697,7 +756,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-blue-50/30 text-slate-900 flex flex-col font-sans">
-      {/* Navigation Bar with Profile, Subscription Type, PostgreSQL Download & Logout */}
+      {/* Navigation Bar with Language Switcher, Profile, Subscription Type, PostgreSQL Download & Logout */}
       <Navbar
         currentTab={currentTab}
         onSelectTab={handleSelectTab}
@@ -723,7 +782,7 @@ export default function App() {
               onClick={() => setAccessBanner(null)}
               className="text-red-700 hover:text-red-900 underline text-[11px]"
             >
-              Cerrar
+              {tr('Cerrar', 'Close')}
             </button>
           </div>
         </div>
@@ -746,14 +805,14 @@ export default function App() {
                 </div>
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-red-100">
-                    Acceso Restringido por Seguridad
+                    {tr('Acceso Restringido por Seguridad', 'Security Restricted Access')}
                   </span>
                   <h2 className="text-lg font-extrabold">
                     {userLockStatus.reason === 'subscription_expired'
-                      ? 'Suscripción Expirada'
+                      ? tr('Suscripción Expirada', 'Subscription Expired')
                       : userLockStatus.reason === 'temp_timeout'
-                      ? 'Cuenta en Bloqueo Temporal'
-                      : 'Usuario Bloqueado'}
+                      ? tr('Cuenta en Bloqueo Temporal', 'Account Temporarily Locked')
+                      : tr('Usuario Bloqueado', 'Account Locked')}
                   </h2>
                 </div>
               </div>
@@ -775,12 +834,17 @@ export default function App() {
                 </div>
 
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 leading-relaxed font-medium">
-                  <strong className="block text-red-700 mb-1">Motivo del bloqueo:</strong>
-                  {userLockStatus.detail}
+                  <strong className="block text-red-700 mb-1">
+                    {tr('Motivo del bloqueo:', 'Lock reason:')}
+                  </strong>
+                  {activeLockInfo.detail}
                 </div>
 
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Mientras tu cuenta permanezca bloqueada o con la suscripción vencida, todos los módulos quedan deshabilitados. Solicita al <strong>Superadmin</strong> reactivar tu acceso o ampliar la fecha de suscripción.
+                  {tr(
+                    'Mientras tu cuenta permanezca bloqueada o con la suscripción vencida, todos los módulos quedan deshabilitados. Solicita al Superadmin reactivar tu acceso o ampliar la fecha de suscripción.',
+                    'While your account remains locked or your subscription is expired, all modules are disabled. Ask the Superadmin to reactivate your access or extend your subscription date.'
+                  )}
                 </p>
 
                 <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
@@ -789,7 +853,7 @@ export default function App() {
                     className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition-colors"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>Cerrar Sesión e Iniciar con Otra Cuenta</span>
+                    <span>{tr('Cerrar Sesión e Iniciar con Otra Cuenta', 'Sign Out and Use Another Account')}</span>
                   </button>
                 </div>
               </div>

@@ -24,6 +24,7 @@ import { Form, FormSubmission, AppUser, RoleDefinition } from '../types';
 import { FormPreviewModal } from './FormPreviewModal';
 import { ShareEmbedModal } from './ShareEmbedModal';
 import { UserAvatar } from './UserAvatar';
+import { useI18n } from '../i18n/I18nContext';
 
 interface AdminDashboardProps {
   forms: Form[];
@@ -66,6 +67,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenSubscriptionTab,
   onDownloadPostgres,
 }) => {
+  const { tr, locale, getRoleName, getRoleDescription } = useI18n();
+
   const canCreate = (userPermissions || []).includes('forms.create');
   const canEdit = (userPermissions || []).includes('forms.edit');
   const canDelete = (userPermissions || []).includes('forms.delete');
@@ -124,18 +127,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="space-y-1.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-blue-800 border border-blue-500 text-xs text-white font-bold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Plataforma Corporativa de Formularios y Respuestas</span>
+              <span>{tr('Plataforma Corporativa de Formularios y Respuestas', 'Enterprise Forms & Responses Platform')}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               {isBasicRespondentOnly
-                ? 'Portal de Formularios Disponibles'
-                : 'Panel de Administración y Control'}
+                ? tr('Portal de Formularios Disponibles', 'Available Forms Portal')
+                : tr('Panel de Administración y Control', 'Administration & Control Panel')}
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
-              Bienvenido, <strong className="text-white">{currentUser.name}</strong> ({currentUser.department}).{' '}
+              {tr('Bienvenido', 'Welcome')}, <strong className="text-white">{currentUser.name}</strong> ({currentUser.department}).{' '}
               {isBasicRespondentOnly
-                ? 'Tienes acceso restringido exclusivamente a visualizar y responder formularios activos asignados a tu rol.'
-                : 'Administra formularios dinámicos, supervisa respuestas en tiempo real, exporta automáticamente a Excel (.xlsx), PDF y PostgreSQL (.sql).'}
+                ? tr(
+                    'Tienes acceso restringido exclusivamente a visualizar y responder formularios activos asignados a tu rol.',
+                    'Your access is restricted strictly to viewing and submitting active forms assigned to your role.'
+                  )
+                : tr(
+                    'Administra formularios dinámicos, supervisa respuestas en tiempo real, exporta automáticamente a Excel (.xlsx), PDF y PostgreSQL (.sql).',
+                    'Manage dynamic forms, monitor submissions in real time, and export automatically to Excel (.xlsx), PDF, and PostgreSQL (.sql).'
+                  )}
             </p>
           </div>
 
@@ -146,7 +155,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 text-white hover:bg-emerald-500 rounded-md text-xs font-bold transition-colors border border-emerald-400"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Nuevo Formulario</span>
+                <span>{tr('Nuevo Formulario', 'New Form')}</span>
               </button>
             )}
 
@@ -156,7 +165,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-red-600 text-white hover:bg-red-500 rounded-md text-xs font-bold transition-colors border border-red-400"
               >
                 <Shield className="w-3.5 h-3.5 text-white" />
-                <span>Roles y Bloqueos</span>
+                <span>{tr('Roles y Bloqueos', 'Roles & Locks')}</span>
               </button>
             )}
 
@@ -166,7 +175,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-blue-800 hover:bg-blue-50 rounded-md text-xs font-bold transition-colors border border-white"
               >
                 <CreditCard className="w-3.5 h-3.5 text-blue-700" />
-                <span>Plan: {activePlanName}</span>
+                <span>{tr('Plan', 'Plan')}: {activePlanName}</span>
               </button>
             )}
 
@@ -177,7 +186,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               >
                 <Database className="w-3.5 h-3.5 text-emerald-300" />
                 <Download className="w-3.5 h-3.5" />
-                <span>Descargar PostgreSQL (.sql)</span>
+                <span>{tr('Descargar PostgreSQL (.sql)', 'Download PostgreSQL (.sql)')}</span>
               </button>
             )}
           </div>
@@ -189,7 +198,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-blue-200 border-t-4 border-t-blue-600">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">
-              {isBasicRespondentOnly ? 'Formularios Activos' : 'Formularios Creados'}
+              {isBasicRespondentOnly ? tr('Formularios Activos', 'Active Forms') : tr('Formularios Creados', 'Created Forms')}
             </span>
             <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
               <FileText className="w-4 h-4" />
@@ -199,14 +208,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {visibleForms.length}
           </div>
           <span className="text-xs text-blue-700 font-semibold mt-1 block">
-            {activeFormsCount} activos en línea
+            {activeFormsCount} {tr('activos en línea', 'active online')}
           </span>
         </div>
 
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-emerald-200 border-t-4 border-t-emerald-600">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
-              Respuestas Recibidas
+              {tr('Respuestas Recibidas', 'Submissions Received')}
             </span>
             <div className="w-7 h-7 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200">
               <CheckCircle2 className="w-4 h-4" />
@@ -216,14 +225,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {canViewSubmissions ? totalSubmissions : '—'}
           </div>
           <span className="text-xs text-emerald-700 font-semibold mt-1 block">
-            {canViewSubmissions ? '+14% vs. mes anterior' : 'Acceso restringido por rol'}
+            {canViewSubmissions ? tr('+14% vs. mes anterior', '+14% vs. last month') : tr('Acceso restringido por rol', 'Restricted by role')}
           </span>
         </div>
 
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-blue-200 border-t-4 border-t-blue-500">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">
-              Permisos Asignados
+              {tr('Permisos Asignados', 'Assigned Permissions')}
             </span>
             <div className="w-7 h-7 rounded bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
               <TrendingUp className="w-4 h-4" />
@@ -233,14 +242,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {userPermissions.length}
           </div>
           <span className="text-xs text-slate-600 mt-1 block">
-            Capacidades habilitadas
+            {tr('Capacidades habilitadas', 'Enabled capabilities')}
           </span>
         </div>
 
         <div className="bg-white p-4 sm:p-5 rounded-xl border border-red-200 border-t-4 border-t-red-600">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-red-800 uppercase tracking-wider">
-              Miembros & Roles
+              {tr('Miembros & Roles', 'Members & Roles')}
             </span>
             <div className="w-7 h-7 rounded bg-red-50 text-red-600 flex items-center justify-center border border-red-200">
               <Users className="w-4 h-4" />
@@ -250,7 +259,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {canManageRolesOrUsers ? users.length : '1'}
           </div>
           <span className="text-xs text-red-700 font-semibold mt-1 block">
-            {canManageRolesOrUsers ? `${roles.length} roles configurados` : 'Solo perfil propio'}
+            {canManageRolesOrUsers ? `${roles.length} ${tr('roles configurados', 'configured roles')}` : tr('Solo perfil propio', 'Own profile only')}
           </span>
         </div>
       </div>
@@ -266,7 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <FileText className="w-4 h-4" />
-          Formularios ({visibleForms.length})
+          {tr('Formularios', 'Forms')} ({visibleForms.length})
         </button>
 
         {canManageRolesOrUsers && (
@@ -279,7 +288,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             }`}
           >
             <Users className="w-4 h-4" />
-            Equipo y Roles ({users.length})
+            {tr('Equipo y Roles', 'Team & Roles')} ({users.length})
           </button>
         )}
 
@@ -293,7 +302,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            Plantillas Predefinidas
+            {tr('Plantillas Predefinidas', 'Predefined Templates')}
           </button>
         )}
       </div>
@@ -306,7 +315,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Search className="w-4 h-4 text-blue-500 absolute left-3 top-2.5" />
               <input
                 type="text"
-                placeholder="Buscar formularios por título o descripción..."
+                placeholder={tr('Buscar formularios por título o descripción...', 'Search forms by title or description...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
@@ -326,7 +335,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           : 'text-slate-600 hover:bg-blue-50'
                       }`}
                     >
-                      {st === 'all' ? 'Todos' : st === 'active' ? 'Activos' : st === 'draft' ? 'Borrador' : 'Archivado'}
+                      {st === 'all'
+                        ? tr('Todos', 'All')
+                        : st === 'active'
+                        ? tr('Activos', 'Active')
+                        : st === 'draft'
+                        ? tr('Borrador', 'Draft')
+                        : tr('Archivado', 'Archived')}
                     </button>
                   ))}
                 </div>
@@ -338,7 +353,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors border border-emerald-700"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Crear Formulario</span>
+                  <span>{tr('Crear Formulario', 'Create Form')}</span>
                 </button>
               )}
             </div>
@@ -349,13 +364,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-5">Título del Formulario</th>
-                    <th className="py-3 px-4">Estado</th>
-                    <th className="py-3 px-4">Campos</th>
-                    {canViewSubmissions && <th className="py-3 px-4">Envíos</th>}
-                    <th className="py-3 px-4">Creador</th>
-                    <th className="py-3 px-4">Última Actualización</th>
-                    <th className="py-3 px-5 text-right">Acciones</th>
+                    <th className="py-3 px-5">{tr('Título del Formulario', 'Form Title')}</th>
+                    <th className="py-3 px-4">{tr('Estado', 'Status')}</th>
+                    <th className="py-3 px-4">{tr('Campos', 'Fields')}</th>
+                    {canViewSubmissions && <th className="py-3 px-4">{tr('Envíos', 'Submissions')}</th>}
+                    <th className="py-3 px-4">{tr('Creador', 'Creator')}</th>
+                    <th className="py-3 px-4">{tr('Última Actualización', 'Last Updated')}</th>
+                    <th className="py-3 px-5 text-right">{tr('Acciones', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -389,12 +404,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 : 'bg-red-50 text-red-700 border-red-300'
                             }`}
                           >
-                            {form.status.toUpperCase()}
+                            {form.status === 'active'
+                              ? tr('ACTIVO', 'ACTIVE')
+                              : form.status === 'draft'
+                              ? tr('BORRADOR', 'DRAFT')
+                              : tr('ARCHIVADO', 'ARCHIVED')}
                           </span>
                         </td>
 
                         <td className="py-3.5 px-4 font-semibold text-slate-700">
-                          {form.fields.length} campos
+                          {form.fields.length} {tr('campos', 'fields')}
                         </td>
 
                         {canViewSubmissions && (
@@ -404,7 +423,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900 hover:underline"
                             >
                               <TableProperties className="w-3.5 h-3.5" />
-                              <span>{formSubCount} respuestas</span>
+                              <span>{formSubCount} {tr('respuestas', 'submissions')}</span>
                             </button>
                           </td>
                         )}
@@ -414,7 +433,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
 
                         <td className="py-3.5 px-4 text-slate-500">
-                          {new Date(form.updatedAt).toLocaleDateString('es-ES', {
+                          {new Date(form.updatedAt).toLocaleDateString(locale, {
                             day: '2-digit',
                             month: 'short',
                             year: 'numeric',
@@ -430,17 +449,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                                   : 'text-blue-600 hover:text-blue-800 hover:bg-blue-50'
                               }`}
-                              title="Probar o Responder Formulario"
+                              title={tr('Probar o Responder Formulario', 'Preview or Submit Form')}
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              {isBasicRespondentOnly && <span>Responder</span>}
+                              {isBasicRespondentOnly && <span>{tr('Responder', 'Respond')}</span>}
                             </button>
 
                             {canEdit && (
                               <button
                                 onClick={() => onEditForm(form.id)}
                                 className="p-1.5 rounded text-blue-600 hover:text-blue-900 hover:bg-blue-50 transition-colors"
-                                title="Editar en Constructor"
+                                title={tr('Editar en Constructor', 'Edit in Builder')}
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -450,7 +469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => setSharingForm(form)}
                                 className="p-1.5 rounded text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
-                                title="Compartir enlace o código de inserción"
+                                title={tr('Compartir enlace o código de inserción', 'Share link or embed code')}
                               >
                                 <Share2 className="w-3.5 h-3.5" />
                               </button>
@@ -460,7 +479,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => onDuplicateForm(form)}
                                 className="p-1.5 rounded text-slate-600 hover:text-blue-800 hover:bg-blue-50 transition-colors"
-                                title="Duplicar / Clonar"
+                                title={tr('Duplicar / Clonar', 'Duplicate / Clone')}
                               >
                                 <Copy className="w-3.5 h-3.5" />
                               </button>
@@ -470,7 +489,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => onDeleteForm(form.id)}
                                 className="p-1.5 rounded text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors"
-                                title="Eliminar Formulario"
+                                title={tr('Eliminar Formulario', 'Delete Form')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -493,10 +512,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="bg-white p-5 rounded-xl border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-blue-900 text-sm">
-                Estructura de Roles, Accesos y Bloqueos
+                {tr('Estructura de Roles, Accesos y Bloqueos', 'Roles, Access & Locks Structure')}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Los perfiles determinan exactamente qué CRUDs y acciones puede ejecutar cada usuario.
+                {tr(
+                  'Los perfiles determinan exactamente qué CRUDs y acciones puede ejecutar cada usuario.',
+                  'Profiles strictly define which CRUD operations and actions each user can perform.'
+                )}
               </p>
             </div>
 
@@ -505,13 +527,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 text-white rounded-md text-xs font-bold hover:bg-red-700 transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Administrar Roles y Bloqueos</span>
+              <span>{tr('Administrar Roles y Bloqueos', 'Manage Roles & Locks')}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {users.map((user) => {
               const uRole = roles.find((r) => r.id === user.role) || {
+                id: user.role,
                 name: user.role,
                 description: '',
                 badgeBg: 'bg-blue-50',
@@ -548,16 +571,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="mt-3 pt-3 border-t border-slate-100">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Rol Asignado
+                        {tr('Rol Asignado', 'Assigned Role')}
                       </span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded border ${uRole.badgeBg} ${uRole.badgeText} ${uRole.badgeBorder}`}
                       >
-                        {uRole.name}
+                        {getRoleName(uRole)}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
-                      {uRole.description}
+                      {getRoleDescription(uRole)}
                     </p>
                   </div>
                 </div>
@@ -571,9 +594,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {activeTab === 'templates' && canViewTemplates && (
         <div className="space-y-4">
           <div>
-            <h3 className="font-bold text-blue-900 text-sm">Plantillas Preconstruidas</h3>
+            <h3 className="font-bold text-blue-900 text-sm">{tr('Plantillas Preconstruidas', 'Prebuilt Templates')}</h3>
             <p className="text-xs text-slate-600 mt-0.5">
-              Selecciona una plantilla lista para implementar con esquemas normalizados.
+              {tr(
+                'Selecciona una plantilla lista para implementar con esquemas normalizados.',
+                'Select a ready-to-deploy template backed by normalized schemas.'
+              )}
             </p>
           </div>
 
@@ -581,38 +607,56 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {[
               {
                 id: 'tpl-customer-feedback',
-                title: 'Encuesta de Satisfacción de Clientes',
-                desc: 'Mide el Net Promoter Score (NPS), calidad del servicio y comentarios de mejora continua.',
+                title: tr('Encuesta de Satisfacción de Clientes', 'Customer Satisfaction Survey'),
+                desc: tr(
+                  'Mide el Net Promoter Score (NPS), calidad del servicio y comentarios de mejora continua.',
+                  'Measure Net Promoter Score (NPS), service quality, and continuous improvement feedback.'
+                ),
                 fieldsCount: 8,
               },
               {
                 id: 'tpl-job-application',
-                title: 'Postulación de Empleo con CV y Firma',
-                desc: 'Recibe currículums en PDF, datos personales, cargo al que postula y firma digital de conformidad.',
+                title: tr('Postulación de Empleo con CV y Firma', 'Job Application with Resume & Signature'),
+                desc: tr(
+                  'Recibe currículums en PDF, datos personales, cargo al que postula y firma digital de conformidad.',
+                  'Collect PDF resumes, personal details, applied position, and a consent digital signature.'
+                ),
                 fieldsCount: 9,
               },
               {
                 id: 'tpl-event-registration',
-                title: 'Registro a Conferencia de Tecnología',
-                desc: 'Inscripción de asistentes con selección de talleres, tipo de pase y requerimientos dietéticos.',
+                title: tr('Registro a Conferencia de Tecnología', 'Tech Conference Registration'),
+                desc: tr(
+                  'Inscripción de asistentes con selección de talleres, tipo de pase y requerimientos dietéticos.',
+                  'Attendee registration with workshop choices, pass tier, and dietary requirements.'
+                ),
                 fieldsCount: 7,
               },
               {
                 id: 'tpl-technical-support',
-                title: 'Solicitud de Soporte Técnico y Tickets',
-                desc: 'Reporte ágil de fallas con nivel de criticidad, captura de módulos afectados y descripción.',
+                title: tr('Solicitud de Soporte Técnico y Tickets', 'Technical Support & Ticket Request'),
+                desc: tr(
+                  'Reporte ágil de fallas con nivel de criticidad, captura de módulos afectados y descripción.',
+                  'Fast issue reporting with severity level, affected modules, and detailed description.'
+                ),
                 fieldsCount: 5,
               },
               {
                 id: 'tpl-lead-contact',
-                title: 'Formulario de Contacto Comercial B2B',
-                desc: 'Generación de prospectos calificados, presupuesto estimado y canal preferido de reunión.',
+                title: tr('Formulario de Contacto Comercial B2B', 'B2B Sales Contact Form'),
+                desc: tr(
+                  'Generación de prospectos calificados, presupuesto estimado y canal preferido de reunión.',
+                  'Qualified lead capture, estimated budget, and preferred meeting channel.'
+                ),
                 fieldsCount: 6,
               },
               {
                 id: 'tpl-event-feedback',
-                title: 'Evaluación Posterior al Evento',
-                desc: 'Valoración de ponentes, logística y sugerencias para futuras ediciones de webinars o talleres.',
+                title: tr('Evaluación Posterior al Evento', 'Post-Event Evaluation'),
+                desc: tr(
+                  'Valoración de ponentes, logística y sugerencias para futuras ediciones de webinars o talleres.',
+                  'Speaker ratings, logistics feedback, and suggestions for upcoming webinars or workshops.'
+                ),
                 fieldsCount: 6,
               },
             ].map((tpl) => (
@@ -622,7 +666,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               >
                 <div>
                   <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block mb-1">
-                    {tpl.fieldsCount} Campos incluidos
+                    {tpl.fieldsCount} {tr('Campos incluidos', 'Fields included')}
                   </span>
                   <h4 className="font-bold text-slate-900 text-sm mb-1.5">{tpl.title}</h4>
                   <p className="text-xs text-slate-600 leading-relaxed">{tpl.desc}</p>
@@ -634,11 +678,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => onSelectTemplate(tpl.id)}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Usar Plantilla
+                      <Plus className="w-3.5 h-3.5" /> {tr('Usar Plantilla', 'Use Template')}
                     </button>
                   ) : (
                     <span className="text-[11px] font-semibold text-slate-400">
-                      Solo lectura (requiere forms.create)
+                      {tr('Solo lectura (requiere forms.create)', 'Read-only (requires forms.create)')}
                     </span>
                   )}
                 </div>

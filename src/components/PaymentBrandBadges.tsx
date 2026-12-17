@@ -1,5 +1,6 @@
 import React from 'react';
 import { CardBrand, USPaymentMethodType } from '../types';
+import { useI18n } from '../i18n/I18nContext';
 
 export const CardBrandBadge: React.FC<{ brand: CardBrand }> = ({ brand }) => {
   switch (brand) {
@@ -40,6 +41,7 @@ export const USMethodBadge: React.FC<{
   type: USPaymentMethodType;
   brand?: CardBrand;
 }> = ({ type, brand }) => {
+  const { tr } = useI18n();
   if (type === 'card' && brand) {
     return <CardBrandBadge brand={brand} />;
   }
@@ -47,8 +49,8 @@ export const USMethodBadge: React.FC<{
   const badgeMap: Record<USPaymentMethodType, { label: string; cls: string }> = {
     card: { label: 'CARD', cls: 'bg-blue-700 text-white' },
     ach: { label: 'ACH BANK', cls: 'bg-emerald-700 text-white' },
-    qr_pay: { label: 'PAGO QR', cls: 'bg-blue-600 text-white' },
-    bank_transfer: { label: 'ABONO BANCO', cls: 'bg-emerald-600 text-white' },
+    qr_pay: { label: tr('PAGO QR', 'QR PAY'), cls: 'bg-blue-600 text-white' },
+    bank_transfer: { label: tr('ABONO BANCO', 'BANK DEPOSIT'), cls: 'bg-emerald-600 text-white' },
     apple_pay: { label: 'Apple Pay', cls: 'bg-slate-900 text-white' },
     google_pay: { label: 'Google Pay', cls: 'bg-blue-700 text-white' },
     paypal: { label: 'PayPal', cls: 'bg-blue-800 text-white' },

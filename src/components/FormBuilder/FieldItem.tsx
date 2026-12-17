@@ -1,6 +1,7 @@
 import React from 'react';
 import { GripVertical, Settings, Copy, Trash2, Star } from 'lucide-react';
 import { FormField } from '../../types';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface FieldItemProps {
   field: FormField;
@@ -25,6 +26,7 @@ export const FieldItem: React.FC<FieldItemProps> = ({
   onDragOver,
   onDrop,
 }) => {
+  const { tr } = useI18n();
   const widthClass =
     field.width === 'half'
       ? 'col-span-12 md:col-span-6'
@@ -51,14 +53,14 @@ export const FieldItem: React.FC<FieldItemProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="absolute right-2 top-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white border border-blue-200 rounded-md px-1 py-0.5 shadow-xs"
         >
-          <span className="p-1 text-slate-400 cursor-grab" title="Arrastrar">
+          <span className="p-1 text-slate-400 cursor-grab" title={tr('Arrastrar', 'Drag')}>
             <GripVertical className="w-3.5 h-3.5" />
           </span>
           <button
             type="button"
             onClick={onSelect}
             className="p-1 text-blue-600 hover:bg-blue-50 rounded"
-            title="Configurar campo"
+            title={tr('Configurar campo', 'Configure field')}
           >
             <Settings className="w-3.5 h-3.5" />
           </button>
@@ -66,7 +68,7 @@ export const FieldItem: React.FC<FieldItemProps> = ({
             type="button"
             onClick={onDuplicate}
             className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
-            title="Duplicar"
+            title={tr('Duplicar', 'Duplicate')}
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -74,7 +76,7 @@ export const FieldItem: React.FC<FieldItemProps> = ({
             type="button"
             onClick={onDelete}
             className="p-1 text-red-600 hover:bg-red-50 rounded"
-            title="Eliminar"
+            title={tr('Eliminar', 'Delete')}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -103,7 +105,7 @@ export const FieldItem: React.FC<FieldItemProps> = ({
             <input
               disabled
               type="text"
-              placeholder={field.placeholder || `Campo ${field.type}`}
+              placeholder={field.placeholder || `${tr('Campo', 'Field')} ${field.type}`}
               className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded bg-slate-50 text-slate-500"
             />
           )}
@@ -112,14 +114,14 @@ export const FieldItem: React.FC<FieldItemProps> = ({
             <textarea
               disabled
               rows={2}
-              placeholder={field.placeholder || 'Texto largo...'}
+              placeholder={field.placeholder || tr('Texto largo...', 'Long text...')}
               className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded bg-slate-50 text-slate-500"
             />
           )}
 
           {field.type === 'select' && (
             <select disabled className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded bg-slate-50 text-slate-500">
-              <option>Seleccione una opción...</option>
+              <option>{tr('Seleccione una opción...', 'Select an option...')}</option>
             </select>
           )}
 
@@ -158,10 +160,10 @@ export const FieldItem: React.FC<FieldItemProps> = ({
           {(field.type === 'file' || field.type === 'signature' || field.type === 'terms') && (
             <div className="px-3 py-2 border border-dashed border-blue-200 rounded bg-blue-50/30 text-[11px] text-blue-700 font-medium">
               {field.type === 'file'
-                ? 'Selector de archivo adjunto'
+                ? tr('Selector de archivo adjunto', 'File attachment picker')
                 : field.type === 'signature'
-                ? 'Lienzo de firma digital'
-                : field.termsText || 'Casilla de términos y condiciones'}
+                ? tr('Lienzo de firma digital', 'Digital signature canvas')
+                : field.termsText || tr('Casilla de términos y condiciones', 'Terms and conditions checkbox')}
             </div>
           )}
 

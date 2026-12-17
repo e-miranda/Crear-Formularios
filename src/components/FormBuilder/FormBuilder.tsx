@@ -32,12 +32,12 @@ import {
   FormSubscriptionConfig,
   USPaymentMethodType,
 } from '../../types';
-import { getUSPaymentMethodLabel } from '../../utils/paymentValidation';
 import { FieldItem } from './FieldItem';
 import { FieldPropertiesModal } from './FieldPropertiesModal';
 import { FormThemeSettings } from './FormThemeSettings';
 import { FormPreviewModal } from '../FormPreviewModal';
 import { ShareEmbedModal } from '../ShareEmbedModal';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface FormBuilderProps {
   form: Form;
@@ -46,72 +46,155 @@ interface FormBuilderProps {
   readOnly?: boolean;
 }
 
-const AVAILABLE_ELEMENTS: {
-  type: FieldType;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  defaultProps: Partial<FormField>;
-}[] = [
-  { type: 'text', label: 'Texto Corto', icon: Type, defaultProps: { label: 'Campo de Texto', placeholder: 'Escribe aquí...', required: false } },
-  { type: 'textarea', label: 'Párrafo Largo', icon: AlignLeft, defaultProps: { label: 'Comentarios', placeholder: 'Detalles...', required: false } },
-  { type: 'email', label: 'Correo Electrónico', icon: Mail, defaultProps: { label: 'Correo Electrónico', placeholder: 'usuario@empresa.com', required: true } },
-  { type: 'phone', label: 'Teléfono', icon: Phone, defaultProps: { label: 'Teléfono', placeholder: '+1 305 000 0000', required: false } },
-  { type: 'number', label: 'Número', icon: Hash, defaultProps: { label: 'Cantidad', placeholder: '0', required: false } },
-  { type: 'date', label: 'Fecha', icon: Calendar, defaultProps: { label: 'Fecha', required: false } },
-  {
-    type: 'select',
-    label: 'Desplegable',
-    icon: ChevronDownSquare,
-    defaultProps: {
-      label: 'Selecciona una Opción',
-      required: false,
-      options: [
-        { id: '1', label: 'Opción 1', value: 'opcion_1' },
-        { id: '2', label: 'Opción 2', value: 'opcion_2' },
-      ],
-    },
-  },
-  {
-    type: 'radio',
-    label: 'Selección Única',
-    icon: CheckCircle,
-    defaultProps: {
-      label: 'Pregunta Única',
-      required: false,
-      options: [
-        { id: '1', label: 'Sí', value: 'si' },
-        { id: '2', label: 'No', value: 'no' },
-      ],
-    },
-  },
-  {
-    type: 'checkbox',
-    label: 'Casillas Múltiples',
-    icon: CheckSquare,
-    defaultProps: {
-      label: 'Selección Múltiple',
-      required: false,
-      options: [
-        { id: '1', label: 'Elemento A', value: 'a' },
-        { id: '2', label: 'Elemento B', value: 'b' },
-      ],
-    },
-  },
-  { type: 'rating', label: 'Calificación (Estrellas)', icon: Star, defaultProps: { label: 'Calificación', required: false, max: 5 } },
-  { type: 'nps', label: 'Escala NPS (0-10)', icon: BarChart, defaultProps: { label: 'Recomendación NPS', required: false, min: 0, max: 10 } },
-  { type: 'file', label: 'Subir Archivo', icon: Upload, defaultProps: { label: 'Adjuntar Archivo', required: false } },
-  { type: 'signature', label: 'Firma Digital', icon: PenTool, defaultProps: { label: 'Firma de Conformidad', required: false } },
-  { type: 'terms', label: 'Términos y Privacidad', icon: ShieldCheck, defaultProps: { label: 'Términos', termsText: 'Acepto las políticas de privacidad.', required: true } },
-  { type: 'heading', label: 'Encabezado de Sección', icon: Heading, defaultProps: { label: 'Nueva Sección', required: false } },
-  { type: 'divider', label: 'Separador', icon: Minus, defaultProps: { label: 'Separador', required: false } },
-];
-
 export const FormBuilder: React.FC<FormBuilderProps> = ({
   form,
   onSaveForm,
   onBackToDashboard,
   readOnly = false,
 }) => {
+  const { tr, getPaymentMethodText } = useI18n();
+
+  const availableElements: {
+    type: FieldType;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    defaultProps: Partial<FormField>;
+  }[] = [
+    {
+      type: 'text',
+      label: tr('Texto Corto', 'Short Text'),
+      icon: Type,
+      defaultProps: {
+        label: tr('Campo de Texto', 'Text Field'),
+        placeholder: tr('Escribe aquí...', 'Type here...'),
+        required: false,
+      },
+    },
+    {
+      type: 'textarea',
+      label: tr('Párrafo Largo', 'Long Paragraph'),
+      icon: AlignLeft,
+      defaultProps: {
+        label: tr('Comentarios', 'Comments'),
+        placeholder: tr('Detalles...', 'Details...'),
+        required: false,
+      },
+    },
+    {
+      type: 'email',
+      label: tr('Correo Electrónico', 'Email Address'),
+      icon: Mail,
+      defaultProps: {
+        label: tr('Correo Electrónico', 'Email Address'),
+        placeholder: tr('usuario@empresa.com', 'user@company.com'),
+        required: true,
+      },
+    },
+    {
+      type: 'phone',
+      label: tr('Teléfono', 'Phone'),
+      icon: Phone,
+      defaultProps: { label: tr('Teléfono', 'Phone'), placeholder: '+1 305 000 0000', required: false },
+    },
+    {
+      type: 'number',
+      label: tr('Número', 'Number'),
+      icon: Hash,
+      defaultProps: { label: tr('Cantidad', 'Quantity'), placeholder: '0', required: false },
+    },
+    {
+      type: 'date',
+      label: tr('Fecha', 'Date'),
+      icon: Calendar,
+      defaultProps: { label: tr('Fecha', 'Date'), required: false },
+    },
+    {
+      type: 'select',
+      label: tr('Desplegable', 'Dropdown'),
+      icon: ChevronDownSquare,
+      defaultProps: {
+        label: tr('Selecciona una Opción', 'Select an Option'),
+        required: false,
+        options: [
+          { id: '1', label: tr('Opción 1', 'Option 1'), value: 'opcion_1' },
+          { id: '2', label: tr('Opción 2', 'Option 2'), value: 'opcion_2' },
+        ],
+      },
+    },
+    {
+      type: 'radio',
+      label: tr('Selección Única', 'Single Choice'),
+      icon: CheckCircle,
+      defaultProps: {
+        label: tr('Pregunta Única', 'Single Question'),
+        required: false,
+        options: [
+          { id: '1', label: tr('Sí', 'Yes'), value: 'si' },
+          { id: '2', label: tr('No', 'No'), value: 'no' },
+        ],
+      },
+    },
+    {
+      type: 'checkbox',
+      label: tr('Casillas Múltiples', 'Multiple Checkboxes'),
+      icon: CheckSquare,
+      defaultProps: {
+        label: tr('Selección Múltiple', 'Multiple Choice'),
+        required: false,
+        options: [
+          { id: '1', label: tr('Elemento A', 'Item A'), value: 'a' },
+          { id: '2', label: tr('Elemento B', 'Item B'), value: 'b' },
+        ],
+      },
+    },
+    {
+      type: 'rating',
+      label: tr('Calificación (Estrellas)', 'Star Rating'),
+      icon: Star,
+      defaultProps: { label: tr('Calificación', 'Rating'), required: false, max: 5 },
+    },
+    {
+      type: 'nps',
+      label: tr('Escala NPS (0-10)', 'NPS Scale (0-10)'),
+      icon: BarChart,
+      defaultProps: { label: tr('Recomendación NPS', 'NPS Recommendation'), required: false, min: 0, max: 10 },
+    },
+    {
+      type: 'file',
+      label: tr('Subir Archivo', 'File Upload'),
+      icon: Upload,
+      defaultProps: { label: tr('Adjuntar Archivo', 'Attach File'), required: false },
+    },
+    {
+      type: 'signature',
+      label: tr('Firma Digital', 'Digital Signature'),
+      icon: PenTool,
+      defaultProps: { label: tr('Firma de Conformidad', 'Consent Signature'), required: false },
+    },
+    {
+      type: 'terms',
+      label: tr('Términos y Privacidad', 'Terms & Privacy'),
+      icon: ShieldCheck,
+      defaultProps: {
+        label: tr('Términos', 'Terms'),
+        termsText: tr('Acepto las políticas de privacidad.', 'I accept the privacy policy.'),
+        required: true,
+      },
+    },
+    {
+      type: 'heading',
+      label: tr('Encabezado de Sección', 'Section Heading'),
+      icon: Heading,
+      defaultProps: { label: tr('Nueva Sección', 'New Section'), required: false },
+    },
+    {
+      type: 'divider',
+      label: tr('Separador', 'Divider'),
+      icon: Minus,
+      defaultProps: { label: tr('Separador', 'Divider'), required: false },
+    },
+  ];
+
   const [draft, setDraft] = useState<Form>(form);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [draggedNewType, setDraggedNewType] = useState<FieldType | null>(null);
@@ -126,10 +209,10 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
 
   const defaultSub: FormSubscriptionConfig = draft.subscriptionConfig || {
     enabled: false,
-    planTitle: 'Membresía Mensual',
+    planTitle: tr('Membresía Mensual', 'Monthly Membership'),
     priceUsd: 29,
     interval: 'monthly',
-    description: 'Acceso recurrente al servicio.',
+    description: tr('Acceso recurrente al servicio.', 'Recurring service access.'),
     acceptedMethods: ['card', 'ach', 'qr_pay', 'bank_transfer', 'apple_pay', 'paypal'],
   };
 
@@ -147,11 +230,11 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
 
   const addField = (type: FieldType) => {
     if (readOnly) return;
-    const template = AVAILABLE_ELEMENTS.find((e) => e.type === type);
+    const template = availableElements.find((e) => e.type === type);
     const newField: FormField = {
       id: `fld-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       type,
-      label: template?.defaultProps.label || 'Nuevo Campo',
+      label: template?.defaultProps.label || tr('Nuevo Campo', 'New Field'),
       placeholder: template?.defaultProps.placeholder,
       required: Boolean(template?.defaultProps.required),
       width: 'full',
@@ -184,7 +267,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
             className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-blue-200 hover:bg-blue-50 text-xs font-bold text-blue-800"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Volver</span>
+            <span>{tr('Volver', 'Back')}</span>
           </button>
 
           <input
@@ -202,9 +285,9 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
             }
             className="text-xs font-bold px-2.5 py-1 rounded border border-blue-200 bg-blue-50 text-blue-900"
           >
-            <option value="active">Activo</option>
-            <option value="draft">Borrador</option>
-            <option value="archived">Archivado</option>
+            <option value="active">{tr('Activo', 'Active')}</option>
+            <option value="draft">{tr('Borrador', 'Draft')}</option>
+            <option value="archived">{tr('Archivado', 'Archived')}</option>
           </select>
         </div>
 
@@ -216,7 +299,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Cobro / Suscripción</span>
+                <span>{tr('Cobro / Suscripción', 'Billing / Subscription')}</span>
               </button>
 
               <button
@@ -224,7 +307,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-300 bg-white hover:bg-blue-50 text-blue-800 text-xs font-bold"
               >
                 <Palette className="w-3.5 h-3.5" />
-                <span>Estilo</span>
+                <span>{tr('Estilo', 'Theme')}</span>
               </button>
             </>
           )}
@@ -234,7 +317,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-300 bg-white hover:bg-blue-50 text-blue-800 text-xs font-bold"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>Vista Previa</span>
+            <span>{tr('Vista Previa', 'Preview')}</span>
           </button>
 
           <button
@@ -242,7 +325,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-blue-300 bg-white hover:bg-blue-50 text-blue-800 text-xs font-bold"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>Compartir</span>
+            <span>{tr('Compartir', 'Share')}</span>
           </button>
 
           {!readOnly && (
@@ -251,7 +334,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold border border-emerald-700"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{savedNotice ? '¡Guardado!' : 'Guardar Cambios'}</span>
+              <span>{savedNotice ? tr('¡Guardado!', 'Saved!') : tr('Guardar Cambios', 'Save Changes')}</span>
             </button>
           )}
         </div>
@@ -263,10 +346,10 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
         {!readOnly && (
           <aside className="lg:col-span-3 bg-white rounded-xl border border-blue-200 p-4 h-fit space-y-3">
             <h3 className="text-xs font-extrabold text-blue-900 uppercase tracking-wider">
-              Campos Arrastrables
+              {tr('Campos Arrastrables', 'Draggable Fields')}
             </h3>
             <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 max-h-[65vh] overflow-y-auto pr-1">
-              {AVAILABLE_ELEMENTS.map((el) => {
+              {availableElements.map((el) => {
                 const Icon = el.icon;
                 return (
                   <button
@@ -319,7 +402,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
 
             {draft.fields.length === 0 ? (
               <div className="py-16 border-2 border-dashed border-blue-300 rounded-xl text-center text-xs text-blue-700 font-bold">
-                Arrastra o haz clic en un campo de la izquierda para comenzar.
+                {tr('Arrastra o haz clic en un campo de la izquierda para comenzar.', 'Drag or click a field on the left to get started.')}
               </div>
             ) : (
               <div className="grid grid-cols-12 gap-4">
@@ -369,7 +452,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
         {isThemeOpen && !readOnly && (
           <aside className="lg:col-span-3 bg-white rounded-xl border border-blue-200 p-4 h-fit space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold text-blue-900 uppercase">Estilo Visual</h3>
+              <h3 className="text-xs font-extrabold text-blue-900 uppercase">{tr('Estilo Visual', 'Visual Theme')}</h3>
               <button onClick={() => setIsThemeOpen(false)} className="text-slate-400">
                 <X className="w-4 h-4" />
               </button>
@@ -400,7 +483,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl border-2 border-emerald-600 w-full max-w-lg overflow-hidden">
             <div className="bg-emerald-600 text-white px-6 py-4 flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">Cobro y Suscripción en el Formulario</h3>
+              <h3 className="text-sm font-extrabold">{tr('Cobro y Suscripción en el Formulario', 'Form Payment & Subscription Settings')}</h3>
               <button onClick={() => setIsSubDrawerOpen(false)}>
                 <X className="w-4 h-4" />
               </button>
@@ -418,12 +501,12 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                     })
                   }
                 />
-                <span>Habilitar cobro al enviar este formulario</span>
+                <span>{tr('Habilitar cobro al enviar este formulario', 'Enable payment when submitting this form')}</span>
               </label>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nombre del Plan</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Nombre del Plan', 'Plan Name')}</label>
                   <input
                     value={defaultSub.planTitle}
                     onChange={(e) =>
@@ -436,7 +519,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Precio (USD)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Precio (USD)', 'Price (USD)')}</label>
                   <input
                     type="number"
                     min={1}
@@ -457,7 +540,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">
-                  Métodos de Pago Aceptados (Tarjetas, QR y Abono Bancario)
+                  {tr('Métodos de Pago Aceptados (Tarjetas, QR y Abono Bancario)', 'Accepted Payment Methods (Cards, QR & Bank Deposit)')}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {allMethods.map((m) => {
@@ -477,7 +560,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                             });
                           }}
                         />
-                        <span className="font-semibold text-[11px]">{getUSPaymentMethodLabel(m)}</span>
+                        <span className="font-semibold text-[11px]">{getPaymentMethodText(m)}</span>
                       </label>
                     );
                   })}
@@ -489,7 +572,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
                   onClick={() => setIsSubDrawerOpen(false)}
                   className="px-4 py-2 bg-emerald-600 text-white rounded-md font-bold"
                 >
-                  Aplicar Configuración
+                  {tr('Aplicar Configuración', 'Apply Settings')}
                 </button>
               </div>
             </div>

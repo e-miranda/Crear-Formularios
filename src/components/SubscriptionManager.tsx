@@ -29,6 +29,7 @@ import {
 import { SUBSCRIPTION_PLANS } from '../mockData';
 import { USPaymentForm } from './USPaymentForm';
 import { CardBrandBadge, USMethodBadge } from './PaymentBrandBadges';
+import { useI18n } from '../i18n/I18nContext';
 
 interface SubscriptionManagerProps {
   subscription: SubscriptionState;
@@ -66,6 +67,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
   onSetDefaultPaymentMethod,
   onDeletePaymentMethod,
 }) => {
+  const { tr, locale, getPlanText } = useI18n();
   const [activeSubtab, setActiveSubtab] = useState<'plans' | 'methods' | 'invoices'>('plans');
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(subscription.billingCycle);
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlan | null>(null);
@@ -99,22 +101,32 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
       origin: { y: 0.6 },
     });
     setSuccessBanner(
-      `Suscripción actualizada al plan ${checkoutPlan.name} (${
-        selectedCycle === 'annual' ? 'Anual' : 'Mensual'
-      }) usando ${method.label}.`
+      tr(
+        `Suscripción actualizada al plan ${checkoutPlan.name} (${
+          selectedCycle === 'annual' ? 'Anual' : 'Mensual'
+        }) usando ${method.label}.`,
+        `Subscription updated to ${checkoutPlan.name} plan (${
+          selectedCycle === 'annual' ? 'Annual' : 'Monthly'
+        }) using ${method.label}.`
+      )
     );
     setCheckoutPlan(null);
   };
 
   const handleAddVaultMethod = ({ method }: { method: SavedPaymentMethod }) => {
     onAddPaymentMethod(method);
-    setSuccessBanner(`Método de pago ${method.label} agregado y tokenizado correctamente.`);
+    setSuccessBanner(
+      tr(
+        `Método de pago ${method.label} agregado y tokenizado correctamente.`,
+        `Payment method ${method.label} added and tokenized successfully.`
+      )
+    );
     setIsAddMethodModalOpen(false);
   };
 
   const formatDate = (iso: string) => {
     try {
-      return new Date(iso).toLocaleDateString('es-ES', {
+      return new Date(iso).toLocaleDateString(locale, {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -131,11 +143,11 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-blue-800 border border-blue-500 text-xs text-white font-bold">
               <CreditCard className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Suscripción Corporativa • Tarjetas USA, QR y Abono Bancario</span>
+              <span>{tr('Suscripción Corporativa • Tarjetas USA, QR y Abono Bancario', 'Enterprise Subscription • US Cards, QR & Bank Deposit')}</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                Plan Actual: {currentPlan.name}
+                {tr('Plan Actual:', 'Current Plan:')} {currentPlan.name}
               </h1>
               <span
                 className={`px-2.5 py-0.5 rounded text-xs font-bold border ${
@@ -144,45 +156,52 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     : 'bg-red-600 text-white border-red-400'
                 }`}
               >
-                {subscription.status === 'active' ? 'Suscripción Activa' : 'Cancelación Programada'}
+                {subscription.status === 'active'
+                  ? tr('Suscripción Activa', 'Active Subscription')
+                  : tr('Cancelación Programada', 'Scheduled Cancellation')}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
-              Acepta tarjetas principales de EE. UU. (Visa, Mastercard, American Express, Discover), débito ACH, billeteras digitales, <strong>Pago con QR</strong> y <strong>Abono / Depósito a Cuenta Bancaria</strong>.
+              {tr(
+                'Acepta tarjetas principales de EE. UU. (Visa, Mastercard, American Express, Discover), débito ACH, billeteras digitales,',
+                'Supports major US cards (Visa, Mastercard, American Express, Discover), ACH debit, digital wallets,'
+              )}{' '}
+              <strong>{tr('Pago con QR', 'QR Code Payment')}</strong> {tr('y', 'and')}{' '}
+              <strong>{tr('Abono / Depósito a Cuenta Bancaria', 'Bank Account Deposit / Wire')}</strong>.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0">
             <div className="bg-blue-800/90 border border-blue-500 rounded-lg p-3">
-              <div className="text-[11px] text-blue-200 font-semibold">Ciclo de Cobro</div>
+              <div className="text-[11px] text-blue-200 font-semibold">{tr('Ciclo de Cobro', 'Billing Cycle')}</div>
               <div className="text-sm font-extrabold text-white mt-0.5">
-                {subscription.billingCycle === 'annual' ? 'Anual (-20%)' : 'Mensual'}
+                {subscription.billingCycle === 'annual' ? tr('Anual (-20%)', 'Annual (-20%)') : tr('Mensual', 'Monthly')}
               </div>
               <div className="text-[11px] text-emerald-300 font-bold mt-0.5">
-                ${getDisplayMonthlyPrice(currentPlan, subscription.billingCycle)} USD/mes
+                ${getDisplayMonthlyPrice(currentPlan, subscription.billingCycle)} USD/{tr('mes', 'mo')}
               </div>
             </div>
 
             <div className="bg-blue-800/90 border border-blue-500 rounded-lg p-3">
-              <div className="text-[11px] text-blue-200 font-semibold">Formularios</div>
+              <div className="text-[11px] text-blue-200 font-semibold">{tr('Formularios', 'Forms')}</div>
               <div className="text-sm font-extrabold text-white mt-0.5">
                 {formsCount} /{' '}
-                {currentPlan.maxForms === 'unlimited' ? 'Ilimitados' : currentPlan.maxForms}
+                {currentPlan.maxForms === 'unlimited' ? tr('Ilimitados', 'Unlimited') : currentPlan.maxForms}
               </div>
               <div className="text-[11px] text-blue-200 mt-0.5">
                 {usersCount} /{' '}
-                {currentPlan.maxSeats === 'unlimited' ? '∞' : currentPlan.maxSeats} usuarios
+                {currentPlan.maxSeats === 'unlimited' ? '∞' : currentPlan.maxSeats} {tr('usuarios', 'users')}
               </div>
             </div>
 
             <div className="col-span-2 sm:col-span-1 bg-blue-800/90 border border-blue-500 rounded-lg p-3">
-              <div className="text-[11px] text-blue-200 font-semibold">Próxima Renovación</div>
+              <div className="text-[11px] text-blue-200 font-semibold">{tr('Próxima Renovación', 'Next Renewal')}</div>
               <div className="text-sm font-extrabold text-white mt-0.5 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-emerald-300" />
                 {formatDate(subscription.currentPeriodEnd)}
               </div>
               <div className="text-[11px] text-blue-200 mt-0.5">
-                {subscription.autoRenew ? 'Renovación automática' : 'No se renovará'}
+                {subscription.autoRenew ? tr('Renovación automática', 'Auto-renewal enabled') : tr('No se renovará', 'Will not auto-renew')}
               </div>
             </div>
           </div>
@@ -208,7 +227,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
         <div className="flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-red-300 bg-red-50 text-red-900 text-xs font-bold">
           <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
           <span>
-            Tu rol actual es de solo lectura en Facturación.
+            {tr('Tu rol actual es de solo lectura en Facturación.', 'Your current role has read-only access to Billing.')}
           </span>
         </div>
       )}
@@ -223,7 +242,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           }`}
         >
           <Star className="w-4 h-4" />
-          Planes de Suscripción
+          {tr('Planes de Suscripción', 'Subscription Plans')}
         </button>
 
         <button
@@ -235,7 +254,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           }`}
         >
           <CreditCard className="w-4 h-4" />
-          Métodos de Pago, QR y Bancos ({paymentMethods.length})
+          {tr('Métodos de Pago, QR y Bancos', 'Payment Methods, QR & Banks')} ({paymentMethods.length})
         </button>
 
         <button
@@ -247,7 +266,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           }`}
         >
           <Receipt className="w-4 h-4" />
-          Historial de Facturas ({invoices.length})
+          {tr('Historial de Facturas', 'Invoice History')} ({invoices.length})
         </button>
       </div>
 
@@ -256,7 +275,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           <div className="bg-white rounded-xl border border-blue-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-blue-900">
-                Métodos Aceptados en EE. UU. (USD), Pago QR y Abono Bancario
+                {tr('Métodos Aceptados en EE. UU. (USD), Pago QR y Abono Bancario', 'Accepted US Methods (USD), QR Payment & Bank Deposit')}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <CardBrandBadge brand="visa" />
@@ -283,7 +302,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     : 'text-blue-800 hover:bg-blue-100'
                 }`}
               >
-                Facturación Mensual
+                {tr('Facturación Mensual', 'Monthly Billing')}
               </button>
               <button
                 onClick={() => setSelectedCycle('annual')}
@@ -293,9 +312,9 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     : 'text-blue-800 hover:bg-blue-100'
                 }`}
               >
-                <span>Facturación Anual</span>
+                <span>{tr('Facturación Anual', 'Annual Billing')}</span>
                 <span className="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[10px]">
-                  Ahorra ~20%
+                  {tr('Ahorra ~20%', 'Save ~20%')}
                 </span>
               </button>
             </div>
@@ -307,6 +326,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 plan.id === subscription.planId && selectedCycle === subscription.billingCycle;
               const monthlyEquivalent = getDisplayMonthlyPrice(plan, selectedCycle);
               const totalDue = getPlanPrice(plan, selectedCycle);
+              const planText = getPlanText(plan);
 
               return (
                 <div
@@ -321,7 +341,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="text-base font-extrabold text-blue-950">{plan.name}</h3>
-                        <p className="text-xs text-slate-500 mt-1 min-h-[32px]">{plan.tagline}</p>
+                        <p className="text-xs text-slate-500 mt-1 min-h-[32px]">{planText.tagline}</p>
                       </div>
                       {plan.popular && (
                         <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
@@ -335,19 +355,19 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         <span className="text-3xl font-extrabold text-blue-700">
                           ${monthlyEquivalent}
                         </span>
-                        <span className="text-xs font-semibold text-slate-500">USD / mes</span>
+                        <span className="text-xs font-semibold text-slate-500">USD / {tr('mes', 'mo')}</span>
                       </div>
                       <p className="text-[11px] text-slate-500 mt-1">
                         {plan.monthlyPriceUsd === 0
-                          ? 'Gratis para siempre sin tarjeta'
+                          ? tr('Gratis para siempre sin tarjeta', 'Free forever, no card required')
                           : selectedCycle === 'annual'
-                          ? `Cobro anual de $${totalDue} USD/año`
-                          : 'Facturación mensual flexible'}
+                          ? tr(`Cobro anual de $${totalDue} USD/año`, `Billed annually at $${totalDue} USD/yr`)
+                          : tr('Facturación mensual flexible', 'Flexible monthly billing')}
                       </p>
                     </div>
 
                     <ul className="space-y-2">
-                      {plan.features.map((feat, idx) => (
+                      {planText.features.map((feat, idx) => (
                         <li key={idx} className="flex items-start gap-2 text-xs text-slate-700">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>{feat}</span>
@@ -362,7 +382,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         disabled
                         className="w-full py-2 px-3 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 cursor-default"
                       >
-                        Plan Activo Actual
+                        {tr('Plan Activo Actual', 'Current Active Plan')}
                       </button>
                     ) : (
                       <button
@@ -370,7 +390,12 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         onClick={() => {
                           if (plan.monthlyPriceUsd === 0 && paymentMethods[0]) {
                             onChangeSubscription(plan, selectedCycle, paymentMethods[0], false);
-                            setSuccessBanner(`Plan cambiado a ${plan.name} (Gratuito).`);
+                            setSuccessBanner(
+                              tr(
+                                `Plan cambiado a ${plan.name} (Gratuito).`,
+                                `Switched to ${plan.name} plan (Free).`
+                              )
+                            );
                           } else {
                             setCheckoutPlan(plan);
                           }
@@ -384,8 +409,8 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         }`}
                       >
                         {plan.monthlyPriceUsd === 0
-                          ? 'Cambiar a Starter Gratis'
-                          : `Suscribirse a ${plan.name}`}
+                          ? tr('Cambiar a Starter Gratis', 'Switch to Free Starter')
+                          : `${tr('Suscribirse a', 'Subscribe to')} ${plan.name}`}
                       </button>
                     )}
                   </div>
@@ -398,11 +423,13 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             <div className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-sm font-bold text-blue-900">
-                  Control de Renovación Automática
+                  {tr('Control de Renovación Automática', 'Auto-Renewal Controls')}
                 </h4>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Administra si tu suscripción {currentPlan.name} se renueva automáticamente el{' '}
-                  {formatDate(subscription.currentPeriodEnd)}.
+                  {tr(
+                    `Administra si tu suscripción ${currentPlan.name} se renueva automáticamente el ${formatDate(subscription.currentPeriodEnd)}.`,
+                    `Manage whether your ${currentPlan.name} subscription automatically renews on ${formatDate(subscription.currentPeriodEnd)}.`
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -412,7 +439,9 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>
-                    {subscription.autoRenew ? 'Pausar Renovación' : 'Activar Renovación'}
+                    {subscription.autoRenew
+                      ? tr('Pausar Renovación', 'Pause Renewal')
+                      : tr('Activar Renovación', 'Enable Renewal')}
                   </span>
                 </button>
                 {subscription.status !== 'canceled' && (
@@ -420,18 +449,24 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     onClick={() => {
                       if (
                         confirm(
-                          '¿Deseas cancelar la renovación al finalizar el período actual? Al vencer el plazo las cuentas dependientes serán bloqueadas automáticamente.'
+                          tr(
+                            '¿Deseas cancelar la renovación al finalizar el período actual? Al vencer el plazo las cuentas dependientes serán bloqueadas automáticamente.',
+                            'Cancel renewal at the end of the current billing period? Dependent accounts will be automatically locked when the term expires.'
+                          )
                         )
                       ) {
                         onCancelSubscription();
                         setSuccessBanner(
-                          'Se programó la cancelación al final del período de facturación actual.'
+                          tr(
+                            'Se programó la cancelación al final del período de facturación actual.',
+                            'Cancellation scheduled for the end of the current billing period.'
+                          )
                         );
                       }
                     }}
                     className="px-3 py-2 text-xs font-bold border border-red-300 rounded-md bg-red-600 hover:bg-red-700 text-white transition-colors"
                   >
-                    Cancelar Suscripción
+                    {tr('Cancelar Suscripción', 'Cancel Subscription')}
                   </button>
                 )}
               </div>
@@ -445,10 +480,13 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           <div className="bg-white rounded-xl border border-blue-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-bold text-blue-900">
-                Bóveda de Métodos de Pago (Tarjetas USA, QR y Cuenta Bancaria)
+                {tr('Bóveda de Métodos de Pago (Tarjetas USA, QR y Cuenta Bancaria)', 'Payment Methods Vault (US Cards, QR & Bank Account)')}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Registra tarjetas Visa, Mastercard, American Express, Discover, cuentas ACH, billeteras digitales, Pago QR o Abono Bancario.
+                {tr(
+                  'Registra tarjetas Visa, Mastercard, American Express, Discover, cuentas ACH, billeteras digitales, Pago QR o Abono Bancario.',
+                  'Register Visa, Mastercard, American Express, Discover cards, ACH accounts, digital wallets, QR Pay, or Bank Deposit.'
+                )}
               </p>
             </div>
 
@@ -458,7 +496,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold border border-emerald-700 shrink-0 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Agregar Método</span>
+                <span>{tr('Agregar Método', 'Add Method')}</span>
               </button>
             )}
           </div>
@@ -490,19 +528,19 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         <span className="text-sm font-bold text-slate-900">{pm.label}</span>
                       </div>
                       <div className="text-xs text-slate-600 mt-1">
-                        Titular: <span className="font-medium">{pm.holderName}</span>
+                        {tr('Titular:', 'Holder:')} <span className="font-medium">{pm.holderName}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        {pm.expMonth && pm.expYear && `Expira: ${pm.expMonth}/${pm.expYear} • `}
-                        {pm.billingState && `Facturación: ${pm.billingState} ${pm.billingZip || ''}`}
-                        {!pm.expMonth && !pm.billingState && `Registrado el ${formatDate(pm.createdAt)}`}
+                        {pm.expMonth && pm.expYear && `${tr('Expira:', 'Expires:')} ${pm.expMonth}/${pm.expYear} • `}
+                        {pm.billingState && `${tr('Facturación:', 'Billing:')} ${pm.billingState} ${pm.billingZip || ''}`}
+                        {!pm.expMonth && !pm.billingState && `${tr('Registrado el', 'Added on')} ${formatDate(pm.createdAt)}`}
                       </div>
                     </div>
                   </div>
 
                   {pm.isDefault && (
                     <span className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold shrink-0">
-                      Predeterminado
+                      {tr('Predeterminado', 'Default')}
                     </span>
                   )}
                 </div>
@@ -514,12 +552,12 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         onClick={() => onSetDefaultPaymentMethod(pm.id)}
                         className="text-xs font-bold text-blue-700 hover:text-blue-900 underline"
                       >
-                        Establecer como predeterminado
+                        {tr('Establecer como predeterminado', 'Set as default')}
                       </button>
                     ) : (
                       <span className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        Activo para renovaciones
+                        {tr('Activo para renovaciones', 'Active for renewals')}
                       </span>
                     )}
 
@@ -531,7 +569,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                       className="flex items-center gap-1 text-xs font-bold text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Eliminar</span>
+                      <span>{tr('Eliminar', 'Delete')}</span>
                     </button>
                   </div>
                 )}
@@ -546,10 +584,13 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
           <div className="p-5 border-b border-blue-200 flex items-center justify-between bg-blue-50/40">
             <div>
               <h3 className="text-sm font-bold text-blue-900">
-                Historial de Facturación y Comprobantes (USD)
+                {tr('Historial de Facturación y Comprobantes (USD)', 'Billing History & Receipts (USD)')}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Registro fiscal de cargos realizados con tarjetas USA, ACH, billeteras digitales, QR o Abono Bancario.
+                {tr(
+                  'Registro fiscal de cargos realizados con tarjetas USA, ACH, billeteras digitales, QR o Abono Bancario.',
+                  'Billing log of charges processed via US cards, ACH, digital wallets, QR, or Bank Deposit.'
+                )}
               </p>
             </div>
           </div>
@@ -558,13 +599,13 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-blue-50 border-b border-blue-200 text-[11px] font-bold text-blue-900 uppercase tracking-wider">
-                  <th className="py-3 px-4">Factura #</th>
-                  <th className="py-3 px-4">Fecha</th>
-                  <th className="py-3 px-4">Plan</th>
-                  <th className="py-3 px-4">Método de Pago</th>
-                  <th className="py-3 px-4">Monto</th>
-                  <th className="py-3 px-4">Estado</th>
-                  <th className="py-3 px-4 text-right">Comprobante</th>
+                  <th className="py-3 px-4">{tr('Factura #', 'Invoice #')}</th>
+                  <th className="py-3 px-4">{tr('Fecha', 'Date')}</th>
+                  <th className="py-3 px-4">{tr('Plan', 'Plan')}</th>
+                  <th className="py-3 px-4">{tr('Método de Pago', 'Payment Method')}</th>
+                  <th className="py-3 px-4">{tr('Monto', 'Amount')}</th>
+                  <th className="py-3 px-4">{tr('Estado', 'Status')}</th>
+                  <th className="py-3 px-4 text-right">{tr('Comprobante', 'Receipt')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -587,7 +628,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     <td className="py-3 px-4">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 text-[11px] font-bold">
                         <CheckCircle2 className="w-3 h-3" />
-                        Pagada
+                        {tr('Pagada', 'Paid')}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -596,7 +637,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-blue-300 bg-white hover:bg-blue-50 text-blue-700 font-bold text-[11px]"
                       >
                         <Receipt className="w-3 h-3" />
-                        Ver Recibo
+                        {tr('Ver Recibo', 'View Receipt')}
                       </button>
                     </td>
                   </tr>
@@ -613,11 +654,11 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <div className="text-[11px] text-blue-200 uppercase font-bold tracking-wider">
-                  Checkout Seguro — Tarjeta, QR o Abono Bancario
+                  {tr('Checkout Seguro — Tarjeta, QR o Abono Bancario', 'Secure Checkout — Card, QR or Bank Deposit')}
                 </div>
                 <h3 className="text-base font-bold">
-                  Suscripción al Plan {checkoutPlan.name} (
-                  {selectedCycle === 'annual' ? 'Anual' : 'Mensual'})
+                  {tr('Suscripción al Plan', 'Subscribe to Plan')} {checkoutPlan.name} (
+                  {selectedCycle === 'annual' ? tr('Anual', 'Annual') : tr('Mensual', 'Monthly')})
                 </h3>
               </div>
               <button
@@ -633,10 +674,12 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 <div>
                   <div className="text-xs font-bold text-blue-950">
                     FormCraft {checkoutPlan.name} —{' '}
-                    {selectedCycle === 'annual' ? 'Ciclo Anual (12 meses)' : 'Ciclo Mensual'}
+                    {selectedCycle === 'annual'
+                      ? tr('Ciclo Anual (12 meses)', 'Annual Cycle (12 months)')
+                      : tr('Ciclo Mensual', 'Monthly Cycle')}
                   </div>
                   <div className="text-[11px] text-blue-700 mt-0.5">
-                    Facturado a: {currentUser.name} ({currentUser.email})
+                    {tr('Facturado a:', 'Billed to:')} {currentUser.name} ({currentUser.email})
                   </div>
                 </div>
                 <div className="text-right">
@@ -644,14 +687,14 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                     ${getPlanPrice(checkoutPlan, selectedCycle).toFixed(2)} USD
                   </div>
                   <div className="text-[11px] text-slate-600">
-                    {selectedCycle === 'annual' ? 'por año' : 'por mes'}
+                    {selectedCycle === 'annual' ? tr('por año', 'per year') : tr('por mes', 'per month')}
                   </div>
                 </div>
               </div>
 
               <USPaymentForm
                 amountUsd={getPlanPrice(checkoutPlan, selectedCycle)}
-                intervalLabel={selectedCycle === 'annual' ? 'año' : 'mes'}
+                intervalLabel={selectedCycle === 'annual' ? tr('año', 'year') : tr('mes', 'month')}
                 savedMethods={paymentMethods}
                 defaultHolderName={currentUser.name}
                 defaultEmail={currentUser.email}
@@ -669,7 +712,9 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-emerald-300" />
-                <h3 className="text-base font-bold">Agregar Método (Tarjeta USA, QR o Cuenta Bancaria)</h3>
+                <h3 className="text-base font-bold">
+                  {tr('Agregar Método (Tarjeta USA, QR o Cuenta Bancaria)', 'Add Method (US Card, QR or Bank Account)')}
+                </h3>
               </div>
               <button
                 onClick={() => setIsAddMethodModalOpen(false)}
@@ -682,7 +727,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             <div className="p-6 max-h-[80vh] overflow-y-auto">
               <USPaymentForm
                 amountUsd={0}
-                intervalLabel="verificación"
+                intervalLabel={tr('verificación', 'verification')}
                 isAddingMethodOnly={true}
                 defaultHolderName={currentUser.name}
                 defaultEmail={currentUser.email}
@@ -700,7 +745,9 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
             <div className="px-6 py-4 bg-blue-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-emerald-300" />
-                <span className="text-sm font-bold">Comprobante de Pago — {viewingInvoice.invoiceNumber}</span>
+                <span className="text-sm font-bold">
+                  {tr('Comprobante de Pago', 'Payment Receipt')} — {viewingInvoice.invoiceNumber}
+                </span>
               </div>
               <button
                 onClick={() => setViewingInvoice(null)}
@@ -719,7 +766,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                 </div>
                 <div className="text-right">
                   <span className="inline-block px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">
-                    PAGADA (USD)
+                    {tr('PAGADA (USD)', 'PAID (USD)')}
                   </span>
                   <div className="text-slate-500 mt-1">{formatDate(viewingInvoice.date)}</div>
                 </div>
@@ -727,21 +774,23 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
 
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Facturado a:</span>
+                  <span className="text-slate-500">{tr('Facturado a:', 'Billed to:')}</span>
                   <span className="font-semibold text-slate-900">{viewingInvoice.billingEmail}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Concepto:</span>
-                  <span className="font-semibold text-slate-900">Suscripción FormCraft — {viewingInvoice.planName}</span>
+                  <span className="text-slate-500">{tr('Concepto:', 'Description:')}</span>
+                  <span className="font-semibold text-slate-900">
+                    {tr('Suscripción FormCraft', 'FormCraft Subscription')} — {viewingInvoice.planName}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Método de pago:</span>
+                  <span className="text-slate-500">{tr('Método de pago:', 'Payment method:')}</span>
                   <span className="font-semibold text-slate-900">{viewingInvoice.paymentMethodSummary}</span>
                 </div>
               </div>
 
               <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-                <span className="font-bold text-emerald-900">Total Pagado</span>
+                <span className="font-bold text-emerald-900">{tr('Total Pagado', 'Total Paid')}</span>
                 <span className="text-lg font-extrabold text-emerald-700">
                   ${viewingInvoice.amountUsd.toFixed(2)} USD
                 </span>
@@ -753,7 +802,7 @@ export const SubscriptionManager: React.FC<SubscriptionManagerProps> = ({
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-bold"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Imprimir Recibo</span>
+                  <span>{tr('Imprimir Recibo', 'Print Receipt')}</span>
                 </button>
               </div>
             </div>

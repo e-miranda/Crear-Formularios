@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../i18n/I18nContext';
 
 interface UserAvatarProps {
   name?: string;
@@ -17,13 +18,15 @@ const SIZE_CLASSES: Record<NonNullable<UserAvatarProps['size']>, string> = {
 };
 
 export const UserAvatar: React.FC<UserAvatarProps> = ({
-  name = 'Usuario',
+  name,
   roleId,
   isLocked = false,
   size = 'md',
   inverted = false,
   className = '',
 }) => {
+  const { tr } = useI18n();
+  const displayName = name || tr('Usuario', 'User');
   const boxSize = SIZE_CLASSES[size];
 
   let containerClasses =
@@ -42,8 +45,8 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
   return (
     <div
-      title={name}
-      aria-label={name}
+      title={displayName}
+      aria-label={displayName}
       className={`${boxSize} rounded-full border flex items-end justify-center overflow-hidden shrink-0 ${containerClasses} ${className}`}
     >
       <svg

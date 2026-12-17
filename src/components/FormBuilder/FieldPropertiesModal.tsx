@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { FormField } from '../../types';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface FieldPropertiesModalProps {
   field: FormField | null;
@@ -14,6 +15,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
   onClose,
   onUpdateField,
 }) => {
+  const { tr } = useI18n();
   if (!field) return null;
 
   const hasOptions = field.type === 'select' || field.type === 'radio' || field.type === 'checkbox';
@@ -22,7 +24,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-md overflow-hidden">
         <div className="bg-blue-700 text-white px-5 py-3.5 flex items-center justify-between">
-          <h3 className="text-sm font-extrabold">Propiedades del Campo ({field.type})</h3>
+          <h3 className="text-sm font-extrabold">{tr('Propiedades del Campo', 'Field Properties')} ({field.type})</h3>
           <button onClick={onClose} className="p-1 rounded hover:bg-blue-800">
             <X className="w-4 h-4" />
           </button>
@@ -30,7 +32,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
 
         <div className="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Etiqueta / Pregunta</label>
+            <label className="block font-bold text-slate-700 mb-1">{tr('Etiqueta / Pregunta', 'Label / Question')}</label>
             <input
               type="text"
               value={field.label}
@@ -42,7 +44,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
           {field.type !== 'heading' && field.type !== 'divider' && (
             <>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Texto de Ejemplo (Placeholder)</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Texto de Ejemplo (Placeholder)', 'Placeholder Text')}</label>
                 <input
                   type="text"
                   value={field.placeholder || ''}
@@ -52,7 +54,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Texto de Ayuda</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Texto de Ayuda', 'Help Text')}</label>
                 <input
                   type="text"
                   value={field.helpText || ''}
@@ -63,7 +65,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Ancho</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Ancho', 'Width')}</label>
                   <select
                     value={field.width || 'full'}
                     onChange={(e) =>
@@ -71,9 +73,9 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
                     }
                     className="w-full px-3 py-2 border border-blue-200 rounded-md bg-white"
                   >
-                    <option value="full">Completo (100%)</option>
-                    <option value="half">Mitad (50%)</option>
-                    <option value="third">Un Tercio (33%)</option>
+                    <option value="full">{tr('Completo (100%)', 'Full (100%)')}</option>
+                    <option value="half">{tr('Mitad (50%)', 'Half (50%)')}</option>
+                    <option value="third">{tr('Un Tercio (33%)', 'One Third (33%)')}</option>
                   </select>
                 </div>
 
@@ -83,7 +85,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
                     checked={field.required}
                     onChange={(e) => onUpdateField({ ...field, required: e.target.checked })}
                   />
-                  <span>Campo Obligatorio</span>
+                  <span>{tr('Campo Obligatorio', 'Required Field')}</span>
                 </label>
               </div>
             </>
@@ -91,7 +93,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
 
           {field.type === 'terms' && (
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Texto de Términos</label>
+              <label className="block font-bold text-slate-700 mb-1">{tr('Texto de Términos', 'Terms Text')}</label>
               <textarea
                 rows={3}
                 value={field.termsText || ''}
@@ -104,7 +106,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
           {hasOptions && (
             <div className="space-y-2 pt-2 border-t border-blue-100">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-blue-900">Opciones</span>
+                <span className="font-bold text-blue-900">{tr('Opciones', 'Options')}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -113,13 +115,13 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
                       ...field,
                       options: [
                         ...(field.options || []),
-                        { id: `opt-${Date.now()}`, label: `Opción ${nextIdx}`, value: `opcion_${nextIdx}` },
+                        { id: `opt-${Date.now()}`, label: `${tr('Opción', 'Option')} ${nextIdx}`, value: `opcion_${nextIdx}` },
                       ],
                     });
                   }}
                   className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-600 text-white rounded text-[11px] font-bold"
                 >
-                  <Plus className="w-3 h-3" /> Añadir
+                  <Plus className="w-3 h-3" /> {tr('Añadir', 'Add')}
                 </button>
               </div>
               {(field.options || []).map((opt, idx) => (
@@ -160,7 +162,7 @@ export const FieldPropertiesModal: React.FC<FieldPropertiesModalProps> = ({
             onClick={onClose}
             className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold"
           >
-            Listo
+            {tr('Listo', 'Done')}
           </button>
         </div>
       </div>

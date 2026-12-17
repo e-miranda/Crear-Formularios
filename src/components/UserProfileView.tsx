@@ -21,8 +21,8 @@ import {
   SubscriptionState,
 } from '../types';
 import { ALL_PERMISSIONS } from '../mockData';
-import { evaluateUserLockStatus } from '../utils/accessControl';
 import { UserAvatar } from './UserAvatar';
+import { useI18n } from '../i18n/I18nContext';
 
 interface UserProfileViewProps {
   currentUser: AppUser;
@@ -49,16 +49,20 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
   onUpdatePassword,
   onLogout,
 }) => {
+  const { tr, locale, getRoleName, getRoleDescription, getPermissionText, getPlanText, getLockInfo } =
+    useI18n();
+
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwdFeedback, setPwdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const lockEval = evaluateUserLockStatus(currentUser, subscription);
+  const lockEval = getLockInfo(currentUser, subscription);
+  const planText = getPlanText(activePlan);
 
   const formatDate = (iso?: string | null) => {
-    if (!iso) return 'Sin vencimiento asignado';
+    if (!iso) return tr('Sin vencimiento asignado', 'No expiration assigned');
     try {
-      return new Date(iso).toLocaleDateString('es-ES', {
+      return new Date(iso).toLocaleDateString(locale, {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -72,11 +76,20 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
     e.preventDefault();
     setPwdFeedback(null);
     if (newPassword.length < 6) {
-      setPwdFeedback({ type: 'err', text: 'La contraseña debe tener al menos 6 caracteres.' });
+      setPwdFeedback({
+        type: 'err',
+        text: tr(
+          'La contraseña debe tener al menos 6 caracteres.',
+          'Password must be at least 6 characters.'
+        ),
+      });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPwdFeedback({ type: 'err', text: 'Las contraseñas no coinciden.' });
+      setPwdFeedback({
+        type: 'err',
+        text: tr('Las contraseñas no coinciden.', 'Passwords do not match.'),
+      });
       return;
     }
     try {
@@ -85,12 +98,18 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
       setConfirmPassword('');
       setPwdFeedback({
         type: 'ok',
-        text: 'Contraseña actualizada en el servidor de forma segura. Ya puedes usarla desde cualquier navegador o equipo.',
+        text: tr(
+          'Contraseña actualizada en el servidor de forma segura. Ya puedes usarla desde cualquier navegador o equipo.',
+          'Password updated securely on the server. You can now use it from any browser or device.'
+        ),
       });
     } catch (err) {
       setPwdFeedback({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Error al actualizar la contraseña.',
+        text:
+          err instanceof Error
+            ? err.message
+            : tr('Error al actualizar la contraseña.', 'Failed to update password.'),
       });
     }
   };
@@ -113,7 +132,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded border ${role.badgeBg} ${role.badgeText} ${role.badgeBorder}`}
               >
-                {role.name}
+                {getRoleName(role)}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-blue-100 mt-1">
@@ -132,7 +151,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
           className="flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold border border-red-400 transition-colors shrink-0"
         >
           <LogOut className="w-4 h-4" />
-          <span>Cerrar Sesión (Salir)</span>
+          <span>{tr('Cerrar Sesión (Salir)', 'Sign Out')}</span>
         </button>
       </div>
 
@@ -144,7 +163,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
             <div className="px-5 py-4 bg-emerald-600 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-4 h-4" />
-                <h2 className="text-sm font-extrabold">Tipo de Suscripción y Vigencia</h2>
+                <h2 className="text-sm font-extrabold">{tr('Tipo de Suscripción y Vigencia', 'Subscription Plan & Term')}</h2>
               </div>
               <span className="px-2.5 py-0.5 rounded bg-white text-emerald-700 text-[11px] font-extrabold uppercase">
                 {activePlan.name}
@@ -155,12 +174,12 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
               <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
-                    Plan Contratado
+                    {tr('Plan Contratado', 'Subscribed Plan')}
                   </span>
                   <div className="text-lg font-extrabold text-slate-900 mt-0.5">
                     FormCraft {activePlan.name}
                   </div>
-                  <p className="text-slate-600 mt-0.5">{activePlan.tagline}</p>
+                  <p className="text-slate-600 mt-0.5">{planText.tagline}</p>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-2xl font-extrabold text-emerald-700">
@@ -170,31 +189,31 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                       : activePlan.monthlyPriceUsd}
                   </div>
                   <span className="text-[11px] text-slate-600 font-semibold">
-                    USD / mes ({subscription.billingCycle === 'annual' ? 'Anual' : 'Mensual'})
+                    USD / {tr('mes', 'mo')} ({subscription.billingCycle === 'annual' ? tr('Anual', 'Annual') : tr('Mensual', 'Monthly')})
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-200">
-                  <div className="text-[11px] font-bold text-blue-800">Estado de Suscripción</div>
+                  <div className="text-[11px] font-bold text-blue-800">{tr('Estado de Suscripción', 'Subscription Status')}</div>
                   <div className="mt-1 flex items-center gap-1.5 font-extrabold text-slate-900">
                     {subscription.status === 'active' ? (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span className="text-emerald-700">Activa</span>
+                        <span className="text-emerald-700">{tr('Activa', 'Active')}</span>
                       </>
                     ) : (
                       <>
                         <AlertTriangle className="w-4 h-4 text-red-600" />
-                        <span className="text-red-700">Cancelación Programada</span>
+                        <span className="text-red-700">{tr('Cancelación Programada', 'Scheduled Cancellation')}</span>
                       </>
                     )}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-200">
-                  <div className="text-[11px] font-bold text-blue-800">Renovación de Organización</div>
+                  <div className="text-[11px] font-bold text-blue-800">{tr('Renovación de Organización', 'Organization Renewal')}</div>
                   <div className="mt-1 flex items-center gap-1.5 font-bold text-slate-900">
                     <Calendar className="w-4 h-4 text-blue-600" />
                     <span>{formatDate(subscription.currentPeriodEnd)}</span>
@@ -202,28 +221,28 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                 </div>
 
                 <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-200">
-                  <div className="text-[11px] font-bold text-blue-800">Vigencia Personal de Cuenta</div>
+                  <div className="text-[11px] font-bold text-blue-800">{tr('Vigencia Personal de Cuenta', 'Personal Account Term')}</div>
                   <div className="mt-1 font-bold text-slate-900">
                     {currentUser.role === 'owner'
-                      ? 'Acceso Vitalicio (Superadmin)'
+                      ? tr('Acceso Vitalicio (Superadmin)', 'Lifetime Access (Superadmin)')
                       : formatDate(currentUser.subscriptionExpiresAt)}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-200">
-                  <div className="text-[11px] font-bold text-blue-800">Método de Pago Activo</div>
+                  <div className="text-[11px] font-bold text-blue-800">{tr('Método de Pago Activo', 'Active Payment Method')}</div>
                   <div className="mt-1 font-bold text-slate-900 truncate">
-                    {defaultPaymentMethod ? defaultPaymentMethod.label : 'Sin método asignado'}
+                    {defaultPaymentMethod ? defaultPaymentMethod.label : tr('Sin método asignado', 'No method assigned')}
                   </div>
                 </div>
               </div>
 
               <div>
                 <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-                  Beneficios incluidos en tu plan
+                  {tr('Beneficios incluidos en tu plan', 'Benefits included in your plan')}
                 </div>
                 <ul className="space-y-1.5">
-                  {activePlan.features.map((feat, i) => (
+                  {planText.features.map((feat, i) => (
                     <li key={i} className="flex items-start gap-2 text-slate-700">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                       <span>{feat}</span>
@@ -240,7 +259,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                 onClick={onOpenSubscription}
                 className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors"
               >
-                <span>Cambiar Plan o Método de Pago</span>
+                <span>{tr('Cambiar Plan o Método de Pago', 'Change Plan or Payment Method')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -253,10 +272,10 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
             <div className="px-5 py-4 bg-blue-600 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <User className="w-4 h-4" />
-                <h2 className="text-sm font-extrabold">Perfil y Permisos Efectivos</h2>
+                <h2 className="text-sm font-extrabold">{tr('Perfil y Permisos Efectivos', 'Profile & Effective Permissions')}</h2>
               </div>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-800 border border-blue-500">
-                {userPermissions.length} permisos
+                {userPermissions.length} {tr('permisos', 'permissions')}
               </span>
             </div>
 
@@ -265,13 +284,13 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                 <div className="font-bold text-blue-900 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-blue-600" />
                   <span>
-                    Origen de permisos:{' '}
+                    {tr('Origen de permisos:', 'Permission source:')}{' '}
                     {Array.isArray(currentUser.customPermissions)
-                      ? 'Personalizados por Superadmin'
-                      : `Heredados del rol "${role.name}"`}
+                      ? tr('Personalizados por Superadmin', 'Customized by Superadmin')
+                      : tr(`Heredados del rol "${getRoleName(role)}"`, `Inherited from "${getRoleName(role)}" role`)}
                   </span>
                 </div>
-                <p className="text-slate-600 mt-1">{role.description}</p>
+                <p className="text-slate-600 mt-1">{getRoleDescription(role)}</p>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -281,7 +300,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold"
                   >
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    {perm.name}
+                    {getPermissionText(perm).name}
                   </span>
                 ))}
               </div>
@@ -299,7 +318,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
             <div className="px-5 py-3.5 bg-blue-50 border-b border-blue-200 flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-blue-700" />
               <h3 className="text-xs font-extrabold text-blue-950 uppercase tracking-wider">
-                Seguridad de Cuenta y Contraseña
+                {tr('Seguridad de Cuenta y Contraseña', 'Account & Password Security')}
               </h3>
             </div>
 
@@ -318,24 +337,24 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nueva Contraseña</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Nueva Contraseña', 'New Password')}</label>
                   <input
                     type="password"
                     minLength={6}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={tr('Mínimo 6 caracteres', 'At least 6 characters')}
                     className="w-full px-3 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Confirmar Contraseña</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Confirmar Contraseña', 'Confirm Password')}</label>
                   <input
                     type="password"
                     minLength={6}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repite la contraseña"
+                    placeholder={tr('Repite la contraseña', 'Repeat password')}
                     className="w-full px-3 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
                   />
                 </div>
@@ -346,7 +365,9 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                   type="submit"
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-bold transition-colors"
                 >
-                  {currentUser.hasPassword ? 'Actualizar Contraseña' : 'Establecer Contraseña'}
+                  {currentUser.hasPassword
+                    ? tr('Actualizar Contraseña', 'Update Password')
+                    : tr('Establecer Contraseña', 'Set Password')}
                 </button>
               </div>
             </form>

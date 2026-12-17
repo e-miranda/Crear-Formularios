@@ -22,6 +22,7 @@ import {
   validateUSZip,
 } from '../utils/paymentValidation';
 import { CardBrandBadge, USMethodBadge } from './PaymentBrandBadges';
+import { useI18n } from '../i18n/I18nContext';
 
 interface USPaymentFormProps {
   amountUsd: number;
@@ -47,6 +48,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
   onCompletePayment,
   onCancel,
 }) => {
+  const { tr } = useI18n();
   const [selectedMode, setSelectedMode] = useState<'saved' | 'new'>(
     !isAddingMethodOnly && savedMethods.length > 0 ? 'saved' : 'new'
   );
@@ -105,7 +107,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
     if (selectedMode === 'saved' && !isAddingMethodOnly) {
       const found = savedMethods.find((m) => m.id === selectedSavedId);
       if (!found) {
-        setErrorMsg('Selecciona un método de pago guardado.');
+        setErrorMsg(tr('Selecciona un método de pago guardado.', 'Please select a saved payment method.'));
         return;
       }
       onCompletePayment({ method: found, saveToVault: false });
@@ -113,26 +115,26 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
     }
 
     if (!holderName.trim()) {
-      setErrorMsg('Ingresa el nombre del titular.');
+      setErrorMsg(tr('Ingresa el nombre del titular.', 'Please enter the account holder name.'));
       return;
     }
 
     if (methodType === 'card') {
       const digits = cardNumber.replace(/\D/g, '');
       if (!validateLuhn(digits)) {
-        setErrorMsg('El número de tarjeta ingresado no es válido.');
+        setErrorMsg(tr('El número de tarjeta ingresado no es válido.', 'The card number entered is invalid.'));
         return;
       }
       if (!validateCardExpiry(expMonth, expYear)) {
-        setErrorMsg('La fecha de expiración está vencida o es inválida.');
+        setErrorMsg(tr('La fecha de expiración está vencida o es inválida.', 'The expiration date is expired or invalid.'));
         return;
       }
       if (cvv.trim().length < 3 || cvv.trim().length > 4) {
-        setErrorMsg('Ingresa un código CVV/CVC válido (3 o 4 dígitos).');
+        setErrorMsg(tr('Ingresa un código CVV/CVC válido (3 o 4 dígitos).', 'Enter a valid CVV/CVC code (3 or 4 digits).'));
         return;
       }
       if (!validateUSZip(billingZip)) {
-        setErrorMsg('Ingresa un código postal (ZIP) válido de EE. UU. (ej. 33131).');
+        setErrorMsg(tr('Ingresa un código postal (ZIP) válido de EE. UU. (ej. 33131).', 'Enter a valid US ZIP code (e.g. 33131).'));
         return;
       }
       const last4 = digits.slice(-4);
@@ -145,7 +147,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
           ? 'Amex'
           : detectedBrand === 'discover'
           ? 'Discover'
-          : 'Tarjeta';
+          : tr('Tarjeta', 'Card');
 
       const newMethod: SavedPaymentMethod = {
         id: `pm-${Date.now()}`,
@@ -167,12 +169,12 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
     if (methodType === 'ach') {
       if (!validateUSRoutingNumber(routingNumber)) {
-        setErrorMsg('El Routing Number ABA debe tener 9 dígitos válidos.');
+        setErrorMsg(tr('El Routing Number ABA debe tener 9 dígitos válidos.', 'The ABA routing number must be 9 valid digits.'));
         return;
       }
       const accDigits = accountNumber.replace(/\D/g, '');
       if (accDigits.length < 4) {
-        setErrorMsg('Ingresa un número de cuenta bancaria válido.');
+        setErrorMsg(tr('Ingresa un número de cuenta bancaria válido.', 'Enter a valid bank account number.'));
         return;
       }
       const last4 = accDigits.slice(-4);
@@ -195,7 +197,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
     if (methodType === 'qr_pay') {
       if (!qrScannedConfirmed && !isAddingMethodOnly) {
-        setErrorMsg('Confirma que escaneaste el código QR antes de continuar.');
+        setErrorMsg(tr('Confirma que escaneaste el código QR antes de continuar.', 'Please confirm you scanned the QR code before continuing.'));
         return;
       }
       const refCode = qrReference.trim() || `QR-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -214,17 +216,22 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
     if (methodType === 'bank_transfer') {
       if (!senderBankName.trim() || !depositReference.trim()) {
-        setErrorMsg('Ingresa el banco emisor y el número de comprobante / referencia del abono.');
+        setErrorMsg(
+          tr(
+            'Ingresa el banco emisor y el número de comprobante / referencia del abono.',
+            'Enter the sending bank and deposit receipt / reference number.'
+          )
+        );
         return;
       }
       if (!depositConfirmed && !isAddingMethodOnly) {
-        setErrorMsg('Marca la confirmación de abono bancario realizado.');
+        setErrorMsg(tr('Marca la confirmación de abono bancario realizado.', 'Please check the bank deposit confirmation box.'));
         return;
       }
       const newMethod: SavedPaymentMethod = {
         id: `pm-${Date.now()}`,
         type: 'bank_transfer',
-        label: `Abono ${senderBankName.trim()} • Comp. ${depositReference.trim()}`,
+        label: `${tr('Abono', 'Deposit')} ${senderBankName.trim()} • Ref. ${depositReference.trim()}`,
         bankName: senderBankName.trim(),
         walletHandle: `${depositReference.trim()} (${depositDate})`,
         holderName: holderName.trim(),
@@ -237,7 +244,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
     // Digital Wallets
     if (!walletHandle.trim()) {
-      setErrorMsg('Ingresa el correo o @usuario de tu billetera digital.');
+      setErrorMsg(tr('Ingresa el correo o @usuario de tu billetera digital.', 'Enter your digital wallet email or @username.'));
       return;
     }
     const walletLabelMap: Record<typeof walletType, string> = {
@@ -280,7 +287,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                 : 'text-blue-800 hover:bg-blue-100'
             }`}
           >
-            Usar Método Guardado ({savedMethods.length})
+            {tr('Usar Método Guardado', 'Use Saved Method')} ({savedMethods.length})
           </button>
           <button
             type="button"
@@ -291,7 +298,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                 : 'text-blue-800 hover:bg-blue-100'
             }`}
           >
-            Tarjeta / QR / Abono Bancario / Billetera
+            {tr('Tarjeta / QR / Abono Bancario / Billetera', 'Card / QR / Bank Deposit / Wallet')}
           </button>
         </div>
       )}
@@ -323,7 +330,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
               </div>
               {pm.isDefault && (
                 <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                  Predeterminado
+                  {tr('Predeterminado', 'Default')}
                 </span>
               )}
             </label>
@@ -334,11 +341,11 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
           {/* Payment Type Tabs */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {[
-              { id: 'card' as const, label: 'Tarjeta USA', icon: CreditCard },
-              { id: 'qr_pay' as const, label: 'Pago QR', icon: QrCode },
-              { id: 'bank_transfer' as const, label: 'Abono Banco', icon: Landmark },
-              { id: 'ach' as const, label: 'ACH Banco', icon: Building2 },
-              { id: 'apple_pay' as const, label: 'Billeteras', icon: Wallet },
+              { id: 'card' as const, label: tr('Tarjeta USA', 'US Card'), icon: CreditCard },
+              { id: 'qr_pay' as const, label: tr('Pago QR', 'QR Pay'), icon: QrCode },
+              { id: 'bank_transfer' as const, label: tr('Abono Banco', 'Bank Deposit'), icon: Landmark },
+              { id: 'ach' as const, label: tr('ACH Banco', 'US ACH'), icon: Building2 },
+              { id: 'apple_pay' as const, label: tr('Billeteras', 'Wallets'), icon: Wallet },
             ].map((tab) => {
               const Icon = tab.icon;
               const isSelected =
@@ -365,13 +372,13 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
           {/* Holder Name */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Nombre del Titular / Empresa</label>
+            <label className="block font-bold text-slate-700 mb-1">{tr('Nombre del Titular / Empresa', 'Holder / Company Name')}</label>
             <input
               type="text"
               required
               value={holderName}
               onChange={(e) => setHolderName(e.target.value)}
-              placeholder="Ej. Carlos Mendoza"
+              placeholder={tr('Ej. Carlos Mendoza', 'e.g. Carlos Mendoza')}
               className="w-full px-3 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
             />
           </div>
@@ -380,7 +387,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
           {methodType === 'card' && (
             <div className="space-y-3 p-4 rounded-xl bg-blue-50/40 border border-blue-200">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-blue-900">Tarjetas de EE. UU. (Tokenizadas)</span>
+                <span className="font-bold text-blue-900">{tr('Tarjetas de EE. UU. (Tokenizadas)', 'US Cards (Tokenized)')}</span>
                 <div className="flex items-center gap-1">
                   <CardBrandBadge brand="visa" />
                   <CardBrandBadge brand="mastercard" />
@@ -390,7 +397,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Número de Tarjeta</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Número de Tarjeta', 'Card Number')}</label>
                 <div className="relative">
                   <input
                     type="text"
@@ -407,7 +414,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Mes (MM)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Mes (MM)', 'Month (MM)')}</label>
                   <input
                     type="text"
                     maxLength={2}
@@ -418,7 +425,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Año (AA)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Año (AA)', 'Year (YY)')}</label>
                   <input
                     type="text"
                     maxLength={2}
@@ -443,7 +450,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Estado (EE. UU.)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Estado (EE. UU.)', 'US State')}</label>
                   <select
                     value={billingState}
                     onChange={(e) => setBillingState(e.target.value)}
@@ -457,7 +464,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Código Postal (ZIP)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Código Postal (ZIP)', 'ZIP Code')}</label>
                   <input
                     type="text"
                     value={billingZip}
@@ -474,7 +481,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
           {methodType === 'qr_pay' && (
             <div className="space-y-4 p-4 rounded-xl bg-blue-50/50 border border-blue-200">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-blue-900">Pago Instantáneo con Código QR</span>
+                <span className="font-bold text-blue-900">{tr('Pago Instantáneo con Código QR', 'Instant QR Code Payment')}</span>
                 <div className="flex gap-1.5 flex-wrap">
                   {(['Zelle QR', 'FedNow QR', 'PayPal QR', 'Banco QR'] as const).map((prov) => (
                     <button
@@ -497,7 +504,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                 <svg
                   viewBox="0 0 100 100"
                   className="w-28 h-28 shrink-0 border-2 border-blue-600 rounded-lg p-1.5 bg-white"
-                  aria-label="Código QR de pago"
+                  aria-label={tr('Código QR de pago', 'Payment QR code')}
                 >
                   <rect x="6" y="6" width="24" height="24" fill="#1d4ed8" />
                   <rect x="11" y="11" width="14" height="14" fill="#ffffff" />
@@ -519,16 +526,16 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                 </svg>
                 <div className="space-y-1.5 text-slate-700">
                   <div className="font-extrabold text-blue-950 text-sm">
-                    Escanea desde tu app ({qrProvider})
+                    {tr('Escanea desde tu app', 'Scan from your app')} ({qrProvider})
                   </div>
                   <p className="text-[11px] leading-relaxed">
-                    Monto autorizado: <strong className="text-emerald-700">${amountUsd.toFixed(2)} USD</strong> • Titular: <strong>FormCraft Enterprise LLC</strong>.
+                    {tr('Monto autorizado:', 'Authorized amount:')} <strong className="text-emerald-700">${amountUsd.toFixed(2)} USD</strong> • {tr('Titular:', 'Recipient:')} <strong>FormCraft Enterprise LLC</strong>.
                   </p>
                   <input
                     type="text"
                     value={qrReference}
                     onChange={(e) => setQrReference(e.target.value)}
-                    placeholder="Código de operación QR (opcional)"
+                    placeholder={tr('Código de operación QR (opcional)', 'QR transaction reference (optional)')}
                     className="w-full px-3 py-1.5 border border-blue-200 rounded-md text-xs"
                   />
                 </div>
@@ -542,7 +549,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                     onChange={(e) => setQrScannedConfirmed(e.target.checked)}
                     className="rounded text-emerald-600"
                   />
-                  <span>Confirmo que escaneé y autoricé el pago mediante código QR</span>
+                  <span>{tr('Confirmo que escaneé y autoricé el pago mediante código QR', 'I confirm I scanned and authorized the QR code payment')}</span>
                 </label>
               )}
             </div>
@@ -553,47 +560,47 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
             <div className="space-y-4 p-4 rounded-xl bg-emerald-50/50 border border-emerald-200">
               <div className="bg-white p-4 rounded-xl border border-emerald-300 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-emerald-900">Datos para Abono / Depósito Bancario</span>
+                  <span className="font-extrabold text-emerald-900">{tr('Datos para Abono / Depósito Bancario', 'Bank Deposit / Wire Instructions')}</span>
                   <button
                     type="button"
                     onClick={copyBankAccount}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold"
                   >
                     {copiedAccount ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedAccount ? 'Copiada' : 'Copiar Cuenta'}</span>
+                    <span>{copiedAccount ? tr('Copiada', 'Copied') : tr('Copiar Cuenta', 'Copy Account')}</span>
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-700 pt-1">
-                  <div><strong>Banco:</strong> Bank of America, N.A.</div>
-                  <div><strong>Titular:</strong> FormCraft Enterprise LLC</div>
-                  <div><strong>Cuenta Corriente:</strong> <span className="font-mono font-bold">4830-9912-8841</span></div>
+                  <div><strong>{tr('Banco:', 'Bank:')}</strong> Bank of America, N.A.</div>
+                  <div><strong>{tr('Titular:', 'Beneficiary:')}</strong> FormCraft Enterprise LLC</div>
+                  <div><strong>{tr('Cuenta Corriente:', 'Checking Account:')}</strong> <span className="font-mono font-bold">4830-9912-8841</span></div>
                   <div><strong>Routing / SWIFT:</strong> <span className="font-mono font-bold">026009593 / BOFAUS3N</span></div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Banco Emisor</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Banco Emisor', 'Sending Bank')}</label>
                   <input
                     type="text"
                     value={senderBankName}
                     onChange={(e) => setSenderBankName(e.target.value)}
-                    placeholder="Ej. Chase / Pichincha / BBVA"
+                    placeholder={tr('Ej. Chase / Pichincha / BBVA', 'e.g. Chase / Citibank')}
                     className="w-full px-3 py-2 border border-emerald-200 rounded-md bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">N° Comprobante / Voucher</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('N° Comprobante / Voucher', 'Receipt / Voucher #')}</label>
                   <input
                     type="text"
                     value={depositReference}
                     onChange={(e) => setDepositReference(e.target.value)}
-                    placeholder="Ej. DEP-884210"
+                    placeholder={tr('Ej. DEP-884210', 'e.g. DEP-884210')}
                     className="w-full px-3 py-2 border border-emerald-200 rounded-md bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Fecha de Abono</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Fecha de Abono', 'Deposit Date')}</label>
                   <input
                     type="date"
                     value={depositDate}
@@ -611,7 +618,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                     onChange={(e) => setDepositConfirmed(e.target.checked)}
                     className="rounded text-emerald-600"
                   />
-                  <span>Confirmo que realicé el abono / transferencia a la cuenta indicada</span>
+                  <span>{tr('Confirmo que realicé el abono / transferencia a la cuenta indicada', 'I confirm I sent the bank deposit / wire transfer to the account above')}</span>
                 </label>
               )}
             </div>
@@ -622,7 +629,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
             <div className="space-y-3 p-4 rounded-xl bg-blue-50/40 border border-blue-200">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nombre del Banco (EE. UU.)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Nombre del Banco (EE. UU.)', 'US Bank Name')}</label>
                   <input
                     type="text"
                     value={bankName}
@@ -631,20 +638,20 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Tipo de Cuenta</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Tipo de Cuenta', 'Account Type')}</label>
                   <select
                     value={accountType}
                     onChange={(e) => setAccountType(e.target.value as 'checking' | 'savings')}
                     className="w-full px-3 py-2 border border-blue-200 rounded-md bg-white"
                   >
-                    <option value="checking">Checking (Corriente)</option>
-                    <option value="savings">Savings (Ahorros)</option>
+                    <option value="checking">{tr('Checking (Corriente)', 'Checking')}</option>
+                    <option value="savings">{tr('Savings (Ahorros)', 'Savings')}</option>
                   </select>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Routing Number (ABA 9 dígitos)</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Routing Number (ABA 9 dígitos)', 'ABA Routing Number (9 digits)')}</label>
                   <input
                     type="text"
                     maxLength={9}
@@ -655,7 +662,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Número de Cuenta</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Número de Cuenta', 'Account Number')}</label>
                   <input
                     type="password"
                     value={accountNumber}
@@ -698,13 +705,13 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Correo o Usuario de Billetera
+                  {tr('Correo o Usuario de Billetera', 'Wallet Email or Username')}
                 </label>
                 <input
                   type="text"
                   value={walletHandle}
                   onChange={(e) => setWalletHandle(e.target.value)}
-                  placeholder="usuario@email.com o @cashtag"
+                  placeholder={tr('usuario@email.com o @cashtag', 'user@email.com or @cashtag')}
                   className="w-full px-3 py-2 border border-blue-200 rounded-md bg-white"
                 />
               </div>
@@ -719,7 +726,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
                 onChange={(e) => setSaveToVault(e.target.checked)}
                 className="rounded text-blue-600"
               />
-              <span>Guardar método tokenizado para próximas renovaciones</span>
+              <span>{tr('Guardar método tokenizado para próximas renovaciones', 'Save tokenized method for upcoming renewals')}</span>
             </label>
           )}
         </div>
@@ -728,7 +735,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
       <div className="flex items-center justify-between pt-3 border-t border-blue-100">
         <span className="text-[11px] text-slate-500 flex items-center gap-1">
           <Lock className="w-3.5 h-3.5 text-emerald-600" />
-          Tokenización segura sin almacenar CVV
+          {tr('Tokenización segura sin almacenar CVV', 'Secure tokenization without storing CVV')}
         </span>
 
         <div className="flex items-center gap-2">
@@ -738,7 +745,7 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
               onClick={onCancel}
               className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
             >
-              Cancelar
+              {tr('Cancelar', 'Cancel')}
             </button>
           )}
           <button
@@ -748,8 +755,8 @@ export const USPaymentForm: React.FC<USPaymentFormProps> = ({
             <CheckCircle2 className="w-4 h-4" />
             <span>
               {isAddingMethodOnly
-                ? 'Guardar Método'
-                : `Confirmar Pago $${amountUsd.toFixed(2)} USD / ${intervalLabel}`}
+                ? tr('Guardar Método', 'Save Method')
+                : `${tr('Confirmar Pago', 'Confirm Payment')} $${amountUsd.toFixed(2)} USD / ${intervalLabel}`}
             </span>
           </button>
         </div>

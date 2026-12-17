@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { X, CheckCircle2, Star, Upload } from 'lucide-react';
 import { Form, FormField, FormSubmission } from '../types';
+import { useI18n } from '../i18n/I18nContext';
 
 interface FormPreviewModalProps {
   form: Form;
@@ -15,6 +16,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
   onClose,
   onSubmitSuccess,
 }) => {
+  const { tr } = useI18n();
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
       if (field.required) {
         const val = answers[field.id];
         if (val === undefined || val === null || val === '' || val === false) {
-          setErrorMsg(`El campo "${field.label}" es obligatorio.`);
+          setErrorMsg(tr(`El campo "${field.label}" es obligatorio.`, `The field "${field.label}" is required.`));
           return;
         }
       }
@@ -82,7 +84,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
       <div className="bg-white rounded-2xl border-2 border-blue-600 w-full max-w-3xl overflow-hidden my-8">
         <div className="bg-blue-700 text-white px-6 py-3.5 flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider">
-            Vista Previa Interactiva — {form.title}
+            {tr('Vista Previa Interactiva', 'Interactive Preview')} — {form.title}
           </span>
           <button onClick={onClose} className="p-1 rounded hover:bg-blue-800 text-white">
             <X className="w-4 h-4" />
@@ -109,13 +111,13 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                   }}
                   className="px-4 py-2 bg-blue-600 text-white rounded-md text-xs font-bold"
                 >
-                  Enviar otra respuesta
+                  {tr('Enviar otra respuesta', 'Submit another response')}
                 </button>
                 <button
                   onClick={onClose}
                   className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-md text-xs font-bold"
                 >
-                  Cerrar
+                  {tr('Cerrar', 'Close')}
                 </button>
               </div>
             </div>
@@ -131,7 +133,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                 )}
                 {form.subscriptionConfig?.enabled && (
                   <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold">
-                    <span>Suscripción: {form.subscriptionConfig.planTitle}</span>
+                    <span>{tr('Suscripción:', 'Subscription:')} {form.subscriptionConfig.planTitle}</span>
                     <span>• ${form.subscriptionConfig.priceUsd} USD</span>
                   </div>
                 )}
@@ -213,7 +215,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                           }
                           className="w-full px-3 py-2 text-xs border border-blue-200 rounded-md bg-white"
                         >
-                          <option value="">Selecciona una opción...</option>
+                          <option value="">{tr('Selecciona una opción...', 'Select an option...')}</option>
                           {(field.options || []).map((opt) => (
                             <option key={opt.id} value={opt.value}>
                               {opt.label}
@@ -312,7 +314,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                         <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-blue-300 rounded-md bg-blue-50/40 cursor-pointer text-xs text-blue-800 font-semibold">
                           <Upload className="w-4 h-4" />
                           <span>
-                            {answers[field.id] ? String(answers[field.id]) : 'Seleccionar archivo...'}
+                            {answers[field.id] ? String(answers[field.id]) : tr('Seleccionar archivo...', 'Select file...')}
                           </span>
                           <input
                             type="file"
@@ -377,7 +379,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                             }}
                             className="text-[11px] font-bold text-red-600 hover:underline"
                           >
-                            Limpiar firma
+                            {tr('Limpiar firma', 'Clear signature')}
                           </button>
                         </div>
                       )}
@@ -392,7 +394,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                             }
                             className="mt-0.5"
                           />
-                          <span>{field.termsText || 'Acepto los términos y condiciones.'}</span>
+                          <span>{field.termsText || tr('Acepto los términos y condiciones.', 'I accept the terms and conditions.')}</span>
                         </label>
                       )}
 
@@ -409,7 +411,7 @@ export const FormPreviewModal: React.FC<FormPreviewModalProps> = ({
                   type="submit"
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold transition-colors"
                 >
-                  {form.theme.submitButtonText || 'Enviar Formulario'}
+                  {form.theme.submitButtonText || tr('Enviar Formulario', 'Submit Form')}
                 </button>
               </div>
             </form>

@@ -26,9 +26,10 @@ import {
 } from 'lucide-react';
 import { AppUser, RoleDefinition, SubscriptionState } from '../types';
 import { ALL_PERMISSIONS } from '../mockData';
-import { evaluateUserLockStatus, getEffectivePermissions } from '../utils/accessControl';
+import { getEffectivePermissions } from '../utils/accessControl';
 import { generateSecurePassword } from '../utils/authCrypto';
 import { UserAvatar } from './UserAvatar';
+import { useI18n } from '../i18n/I18nContext';
 
 interface RolesPermissionsManagerProps {
   roles: RoleDefinition[];
@@ -55,6 +56,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
   onGenerateRecoveryCode,
   onDeleteUser,
 }) => {
+  const { tr, locale, getRoleName, getRoleDescription, getPermissionText, getLockInfo } = useI18n();
   const [activeSubtab, setActiveSubtab] = useState<'users' | 'roles' | 'matrix'>('users');
 
   const [editingRole, setEditingRole] = useState<RoleDefinition | null>(null);
@@ -125,7 +127,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
       email: '',
       role: 'user',
       avatar: '',
-      department: 'Operaciones',
+      department: tr('Operaciones', 'Operations'),
       status: 'active',
       subscriptionExpiresAt: '2027-06-30T23:59:59Z',
     });
@@ -148,11 +150,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
     setPwdError(null);
 
     if (pwdInput.length < 6) {
-      setPwdError('La contraseña debe tener al menos 6 caracteres.');
+      setPwdError(tr('La contraseña debe tener al menos 6 caracteres.', 'Password must be at least 6 characters.'));
       return;
     }
     if (pwdInput !== pwdConfirmInput) {
-      setPwdError('Las contraseñas ingresadas no coinciden.');
+      setPwdError(tr('Las contraseñas ingresadas no coinciden.', 'Entered passwords do not match.'));
       return;
     }
 
@@ -160,7 +162,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
       await onSetUserPassword(passwordModalUser.id, pwdInput);
       setPasswordModalUser(null);
     } catch (err) {
-      setPwdError(err instanceof Error ? err.message : 'Error al guardar la contraseña.');
+      setPwdError(
+        err instanceof Error
+          ? err.message
+          : tr('Error al guardar la contraseña.', 'Failed to save password.')
+      );
     }
   };
 
@@ -172,7 +178,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
       setIssuedRecovery(issued);
       setRecoveryCopied(false);
     } catch (err) {
-      setPwdError(err instanceof Error ? err.message : 'No se pudo generar el código.');
+      setPwdError(
+        err instanceof Error
+          ? err.message
+          : tr('No se pudo generar el código.', 'Could not generate recovery code.')
+      );
     }
   };
 
@@ -291,13 +301,16 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded bg-red-600 border border-red-400 text-xs font-bold">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Administración de Accesos, Roles y Bloqueos</span>
+            <span>{tr('Administración de Accesos, Roles y Bloqueos', 'Access, Roles & Locks Administration')}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold">
-            Roles, Permisos Granulares y Bloqueo de Usuarios
+            {tr('Roles, Permisos Granulares y Bloqueo de Usuarios', 'Roles, Granular Permissions & User Locks')}
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">
-            Superadmin tiene acceso a todos los CRUDs. Limita cada rol estrictamente a sus funciones, ajusta accesos directos por usuario y configura bloqueos temporales o por vencimiento de suscripción.
+            {tr(
+              'Superadmin tiene acceso a todos los CRUDs. Limita cada rol estrictamente a sus funciones, ajusta accesos directos por usuario y configura bloqueos temporales o por vencimiento de suscripción.',
+              'Superadmin has full access to all CRUD operations. Restrict each role to its exact scope, adjust per-user direct overrides, and configure timed or subscription-based locks.'
+            )}
           </p>
         </div>
 
@@ -308,7 +321,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-bold border border-emerald-400"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Nuevo Usuario</span>
+              <span>{tr('Nuevo Usuario', 'New User')}</span>
             </button>
           )}
           {canManageRoles && (
@@ -317,7 +330,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-blue-50 text-blue-800 rounded-md text-xs font-bold"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Nuevo Rol</span>
+              <span>{tr('Nuevo Rol', 'New Role')}</span>
             </button>
           )}
         </div>
@@ -334,7 +347,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
           }`}
         >
           <Users className="w-4 h-4" />
-          Usuarios, Accesos Directos y Bloqueos ({users.length})
+          {tr('Usuarios, Accesos Directos y Bloqueos', 'Users, Direct Access & Locks')} ({users.length})
         </button>
 
         <button
@@ -346,7 +359,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
           }`}
         >
           <Shield className="w-4 h-4" />
-          Roles del Sistema ({roles.length})
+          {tr('Roles del Sistema', 'System Roles')} ({roles.length})
         </button>
 
         <button
@@ -358,7 +371,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
           }`}
         >
           <CheckSquare className="w-4 h-4" />
-          Matriz Comparativa de Permisos
+          {tr('Matriz Comparativa de Permisos', 'Permission Comparison Matrix')}
         </button>
       </div>
 
@@ -369,18 +382,18 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
             <table className="w-full text-left text-xs">
               <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Usuario</th>
-                  <th className="py-3 px-4">Rol Asignado</th>
-                  <th className="py-3 px-4">Estado / Bloqueo</th>
-                  <th className="py-3 px-4">Vigencia Suscripción</th>
-                  <th className="py-3 px-4">Accesos Directos</th>
-                  <th className="py-3 px-4 text-right">Acciones</th>
+                  <th className="py-3 px-4">{tr('Usuario', 'User')}</th>
+                  <th className="py-3 px-4">{tr('Rol Asignado', 'Assigned Role')}</th>
+                  <th className="py-3 px-4">{tr('Estado / Bloqueo', 'Status / Lock')}</th>
+                  <th className="py-3 px-4">{tr('Vigencia Suscripción', 'Subscription Term')}</th>
+                  <th className="py-3 px-4">{tr('Accesos Directos', 'Direct Access')}</th>
+                  <th className="py-3 px-4 text-right">{tr('Acciones', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {users.map((user) => {
                   const uRole = roles.find((r) => r.id === user.role);
-                  const lockEval = evaluateUserLockStatus(user, globalSubscription);
+                  const lockEval = getLockInfo(user, globalSubscription);
                   const effPerms = getEffectivePermissions(user, roles);
 
                   return (
@@ -398,21 +411,21 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                               <span>{user.name}</span>
                               {user.hasPassword ? (
                                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                                  Clave activa
+                                  {tr('Clave activa', 'Password set')}
                                 </span>
                               ) : (
                                 <span className="px-1.5 py-0.2 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">
-                                  Sin clave
+                                  {tr('Sin clave', 'No password')}
                                 </span>
                               )}
                               {user.passwordResetRequestedAt && (
                                 <span className="px-1.5 py-0.2 rounded bg-blue-600 text-white text-[10px] font-bold">
-                                  Solicitó recuperación
+                                  {tr('Solicitó recuperación', 'Requested recovery')}
                                 </span>
                               )}
                               {user.hasActiveRecoveryCode && (
                                 <span className="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[10px] font-bold">
-                                  Código activo
+                                  {tr('Código activo', 'Active code')}
                                 </span>
                               )}
                             </div>
@@ -421,7 +434,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                             </div>
                             {user.accountNote && (
                               <div className="text-[10px] text-blue-700 mt-0.5">
-                                Nota: {user.accountNote}
+                                {tr('Nota:', 'Note:')} {user.accountNote}
                               </div>
                             )}
                           </div>
@@ -441,7 +454,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                               .filter((r) => r.id !== 'owner')
                               .map((r) => (
                                 <option key={r.id} value={r.id}>
-                                  {r.name}
+                                  {getRoleName(r)}
                                 </option>
                               ))}
                           </select>
@@ -453,7 +466,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                                 : 'bg-blue-50 text-blue-800 border-blue-200'
                             }`}
                           >
-                            {uRole?.name || user.role}
+                            {uRole ? getRoleName(uRole) : user.role}
                           </span>
                         )}
                       </td>
@@ -462,48 +475,48 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                         {user.status === 'inactive' && user.pendingApproval ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold">
                             <Clock className="w-2.5 h-2.5" />
-                            Solicitud Pendiente
+                            {tr('Solicitud Pendiente', 'Pending Approval')}
                           </span>
                         ) : lockEval.isLocked ? (
                           <div className="space-y-0.5">
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
                               <Lock className="w-2.5 h-2.5" />
                               {lockEval.reason === 'subscription_expired'
-                                ? 'Suscripción Expirada'
+                                ? tr('Suscripción Expirada', 'Subscription Expired')
                                 : lockEval.reason === 'temp_timeout'
-                                ? 'Bloqueo Temporal'
-                                : 'Bloqueado'}
+                                ? tr('Bloqueo Temporal', 'Timed Lock')
+                                : tr('Bloqueado', 'Locked')}
                             </span>
                             {lockEval.until && (
                               <div className="text-[10px] text-red-700 font-medium">
-                                {new Date(lockEval.until).toLocaleString('es-ES')}
+                                {new Date(lockEval.until).toLocaleString(locale)}
                               </div>
                             )}
                           </div>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] font-bold">
                             <Check className="w-2.5 h-2.5" />
-                            Activo
+                            {tr('Activo', 'Active')}
                           </span>
                         )}
                       </td>
 
                       <td className="py-3 px-4 text-slate-600 text-[11px]">
                         {user.role === 'owner'
-                          ? 'Vitalicio (Superadmin)'
+                          ? tr('Vitalicio (Superadmin)', 'Lifetime (Superadmin)')
                           : user.subscriptionExpiresAt
-                          ? new Date(user.subscriptionExpiresAt).toLocaleDateString('es-ES')
-                          : 'Plan Global'}
+                          ? new Date(user.subscriptionExpiresAt).toLocaleDateString(locale)
+                          : tr('Plan Global', 'Global Plan')}
                       </td>
 
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-blue-800">
-                            {effPerms.length} permisos
+                            {effPerms.length} {tr('permisos', 'permissions')}
                           </span>
                           {Array.isArray(user.customPermissions) && (
                             <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
-                              Personalizado
+                              {tr('Personalizado', 'Custom')}
                             </span>
                           )}
                           {canManageUsers && user.role !== 'owner' && (
@@ -512,7 +525,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-blue-300 bg-white hover:bg-blue-50 text-blue-700 text-[10px] font-bold"
                             >
                               <SlidersHorizontal className="w-2.5 h-2.5" />
-                              Ajustar
+                              {tr('Ajustar', 'Adjust')}
                             </button>
                           )}
                         </div>
@@ -524,10 +537,10 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                             <button
                               onClick={() => openPasswordModal(user)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold"
-                              title="Establecer o cambiar contraseña"
+                              title={tr('Establecer o cambiar contraseña', 'Set or change password')}
                             >
                               <KeyRound className="w-3 h-3" />
-                              <span>Clave</span>
+                              <span>{tr('Clave', 'Password')}</span>
                             </button>
                           )}
 
@@ -539,7 +552,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
                                 >
                                   <UserCheck className="w-3 h-3" />
-                                  Aprobar
+                                  {tr('Aprobar', 'Approve')}
                                 </button>
                               ) : lockEval.isLocked ? (
                                 <button
@@ -547,7 +560,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
                                 >
                                   <Unlock className="w-3 h-3" />
-                                  Desbloquear
+                                  {tr('Desbloquear', 'Unlock')}
                                 </button>
                               ) : (
                                 <button
@@ -555,7 +568,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold"
                                 >
                                   <Lock className="w-3 h-3" />
-                                  Bloquear
+                                  {tr('Bloquear', 'Lock')}
                                 </button>
                               )}
 
@@ -569,19 +582,19 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                                   setEditingUser(user);
                                 }}
                                 className="p-1.5 rounded text-blue-600 hover:bg-blue-50"
-                                title="Editar usuario"
+                                title={tr('Editar usuario', 'Edit user')}
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
 
                               <button
                                 onClick={() => {
-                                  if (confirm(`¿Eliminar a ${user.name}?`)) {
+                                  if (confirm(tr(`¿Eliminar a ${user.name}?`, `Delete ${user.name}?`))) {
                                     onDeleteUser(user.id);
                                   }
                                 }}
                                 className="p-1.5 rounded text-red-600 hover:bg-red-50"
-                                title="Eliminar usuario"
+                                title={tr('Eliminar usuario', 'Delete user')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -611,7 +624,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   <span
                     className={`text-xs font-bold px-2.5 py-1 rounded border ${role.badgeBg} ${role.badgeText} ${role.badgeBorder}`}
                   >
-                    {role.name}
+                    {getRoleName(role)}
                   </span>
                   {canManageRoles && role.id !== 'owner' && (
                     <div className="flex items-center gap-1">
@@ -627,7 +640,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                       {!role.isSystem && (
                         <button
                           onClick={() => {
-                            if (confirm(`¿Eliminar el rol ${role.name}?`)) {
+                            if (confirm(tr(`¿Eliminar el rol ${getRoleName(role)}?`, `Delete role ${getRoleName(role)}?`))) {
                               onDeleteRole(role.id);
                             }
                           }}
@@ -639,12 +652,12 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-slate-600 mt-2">{role.description}</p>
+                <p className="text-xs text-slate-600 mt-2">{getRoleDescription(role)}</p>
               </div>
 
               <div className="pt-3 border-t border-slate-100">
                 <div className="text-[11px] font-bold text-blue-900 mb-2">
-                  Permisos activos ({role.permissions.length} / {ALL_PERMISSIONS.length})
+                  {tr('Permisos activos', 'Active permissions')} ({role.permissions.length} / {ALL_PERMISSIONS.length})
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {role.permissions.map((pk) => {
@@ -654,7 +667,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                         key={pk}
                         className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold"
                       >
-                        {info?.name || pk}
+                        {info ? getPermissionText(info).name : pk}
                       </span>
                     );
                   })}
@@ -671,35 +684,38 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
           <table className="w-full text-left text-xs">
             <thead className="bg-blue-50 border-b border-blue-200 text-blue-900 font-bold">
               <tr>
-                <th className="py-3 px-4">Permiso / Acción</th>
+                <th className="py-3 px-4">{tr('Permiso / Acción', 'Permission / Action')}</th>
                 {roles.map((r) => (
                   <th key={r.id} className="py-3 px-3 text-center whitespace-nowrap">
-                    {r.name.split(' ')[0]}
+                    {getRoleName(r).split(' ')[0]}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {ALL_PERMISSIONS.map((perm) => (
-                <tr key={perm.key} className="hover:bg-blue-50/30">
-                  <td className="py-2.5 px-4">
-                    <div className="font-bold text-slate-900">{perm.name}</div>
-                    <div className="text-[10px] text-slate-500">{perm.category}</div>
-                  </td>
-                  {roles.map((r) => {
-                    const has = r.permissions.includes(perm.key);
-                    return (
-                      <td key={r.id} className="py-2.5 px-3 text-center">
-                        {has ? (
-                          <Check className="w-4 h-4 text-emerald-600 mx-auto" />
-                        ) : (
-                          <X className="w-4 h-4 text-red-300 mx-auto" />
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {ALL_PERMISSIONS.map((perm) => {
+                const pText = getPermissionText(perm);
+                return (
+                  <tr key={perm.key} className="hover:bg-blue-50/30">
+                    <td className="py-2.5 px-4">
+                      <div className="font-bold text-slate-900">{pText.name}</div>
+                      <div className="text-[10px] text-slate-500">{pText.category}</div>
+                    </td>
+                    {roles.map((r) => {
+                      const has = r.permissions.includes(perm.key);
+                      return (
+                        <td key={r.id} className="py-2.5 px-3 text-center">
+                          {has ? (
+                            <Check className="w-4 h-4 text-emerald-600 mx-auto" />
+                          ) : (
+                            <X className="w-4 h-4 text-red-300 mx-auto" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -713,7 +729,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4" />
                 <h3 className="text-sm font-extrabold">
-                  Bloquear o Expirar Suscripción — {blockingUser.name}
+                  {tr('Bloquear o Expirar Suscripción', 'Lock or Expire Subscription')} — {blockingUser.name}
                 </h3>
               </div>
               <button onClick={() => setBlockingUser(null)} className="p-1 rounded hover:bg-red-700">
@@ -733,7 +749,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   }`}
                 >
                   <Clock className="w-4 h-4" />
-                  <span>Tiempo Limitado</span>
+                  <span>{tr('Tiempo Limitado', 'Timed Lock')}</span>
                 </button>
                 <button
                   type="button"
@@ -745,7 +761,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   }`}
                 >
                   <CalendarOff className="w-4 h-4" />
-                  <span>Fin Suscripción</span>
+                  <span>{tr('Fin Suscripción', 'Subscription End')}</span>
                 </button>
                 <button
                   type="button"
@@ -757,19 +773,19 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   }`}
                 >
                   <Lock className="w-4 h-4" />
-                  <span>Bloqueo Directo</span>
+                  <span>{tr('Bloqueo Directo', 'Direct Lock')}</span>
                 </button>
               </div>
 
               {blockMode === 'temp_timeout' && (
                 <div className="space-y-3 p-4 rounded-xl bg-blue-50/50 border border-blue-200">
-                  <div className="font-bold text-blue-900">Duración rápida:</div>
+                  <div className="font-bold text-blue-900">{tr('Duración rápida:', 'Quick duration:')}</div>
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      { label: '15 min', mins: 15 },
-                      { label: '1 hora', mins: 60 },
-                      { label: '24 horas', mins: 60 * 24 },
-                      { label: '7 días', mins: 60 * 24 * 7 },
+                      { label: tr('15 min', '15 min'), mins: 15 },
+                      { label: tr('1 hora', '1 hour'), mins: 60 },
+                      { label: tr('24 horas', '24 hours'), mins: 60 * 24 },
+                      { label: tr('7 días', '7 days'), mins: 60 * 24 * 7 },
                     ].map((preset) => (
                       <button
                         key={preset.label}
@@ -783,7 +799,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
-                      Bloqueado hasta (fecha y hora exacta):
+                      {tr('Bloqueado hasta (fecha y hora exacta):', 'Locked until (exact date and time):')}
                     </label>
                     <input
                       type="datetime-local"
@@ -799,7 +815,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 <div className="space-y-3 p-4 rounded-xl bg-red-50/50 border border-red-200">
                   <div>
                     <label className="block font-bold text-red-900 mb-1">
-                      Fecha límite de suscripción del usuario:
+                      {tr('Fecha límite de suscripción del usuario:', 'User subscription expiration date:')}
                     </label>
                     <input
                       type="datetime-local"
@@ -816,14 +832,17 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     }}
                     className="px-3 py-1.5 rounded bg-red-600 text-white font-bold text-[11px]"
                   >
-                    Vencer Suscripción Inmediatamente
+                    {tr('Vencer Suscripción Inmediatamente', 'Expire Subscription Immediately')}
                   </button>
                 </div>
               )}
 
               {blockMode === 'manual' && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 font-semibold">
-                  El usuario quedará bloqueado inmediatamente hasta que un Superadmin lo desbloquee manualmente.
+                  {tr(
+                    'El usuario quedará bloqueado inmediatamente hasta que un Superadmin lo desbloquee manualmente.',
+                    'The user will be locked immediately until a Superadmin manually unlocks the account.'
+                  )}
                 </div>
               )}
 
@@ -833,13 +852,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   onClick={() => setBlockingUser(null)}
                   className="px-4 py-2 rounded-md border border-slate-300 font-bold"
                 >
-                  Cancelar
+                  {tr('Cancelar', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white font-bold"
                 >
-                  Aplicar Bloqueo
+                  {tr('Aplicar Bloqueo', 'Apply Lock')}
                 </button>
               </div>
             </form>
@@ -854,10 +873,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
             <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-extrabold">
-                  Accesos Directos para {accessModalUser.name}
+                  {tr('Accesos Directos para', 'Direct Access Overrides for')} {accessModalUser.name}
                 </h3>
                 <p className="text-[11px] text-blue-100">
-                  Personaliza los permisos de este usuario o hereda los de su rol asignado.
+                  {tr(
+                    'Personaliza los permisos de este usuario o hereda los de su rol asignado.',
+                    'Customize permissions for this user or inherit them from the assigned role.'
+                  )}
                 </p>
               </div>
               <button onClick={() => setAccessModalUser(null)} className="p-1 rounded hover:bg-blue-800">
@@ -868,10 +890,10 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
             <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-xs">
               <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 border border-blue-200">
                 <span className="font-bold text-blue-900">
-                  Modo actual:{' '}
+                  {tr('Modo actual:', 'Current mode:')}{' '}
                   {customPermsDraft === null
-                    ? 'Heredando permisos del rol'
-                    : `Permisos personalizados (${customPermsDraft.length})`}
+                    ? tr('Heredando permisos del rol', 'Inheriting role permissions')
+                    : `${tr('Permisos personalizados', 'Custom permissions')} (${customPermsDraft.length})`}
                 </span>
                 {customPermsDraft !== null && (
                   <button
@@ -879,7 +901,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     onClick={() => setCustomPermsDraft(null)}
                     className="px-2.5 py-1 rounded bg-white border border-blue-300 text-blue-800 font-bold text-[11px]"
                   >
-                    Restablecer al Rol
+                    {tr('Restablecer al Rol', 'Reset to Role')}
                   </button>
                 )}
               </div>
@@ -887,7 +909,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               {Object.entries(groupedPermissions).map(([cat, perms]) => (
                 <div key={cat} className="space-y-2">
                   <h4 className="font-extrabold text-blue-900 uppercase tracking-wider text-[11px] border-b border-blue-100 pb-1">
-                    {cat}
+                    {perms[0] ? getPermissionText(perms[0]).category : cat}
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {perms.map((p) => {
@@ -896,6 +918,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                           ? customPermsDraft
                           : getEffectivePermissions(accessModalUser, roles);
                       const checked = activeList.includes(p.key);
+                      const pText = getPermissionText(p);
                       return (
                         <button
                           key={p.key}
@@ -913,8 +936,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                             <Square className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
                           )}
                           <div>
-                            <div className="font-bold">{p.name}</div>
-                            <div className="text-[10px] text-slate-500">{p.description}</div>
+                            <div className="font-bold">{pText.name}</div>
+                            <div className="text-[10px] text-slate-500">{pText.description}</div>
                           </div>
                         </button>
                       );
@@ -930,14 +953,14 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 onClick={() => setAccessModalUser(null)}
                 className="px-4 py-2 rounded-md border border-slate-300 bg-white font-bold text-xs"
               >
-                Cancelar
+                {tr('Cancelar', 'Cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleSaveDirectAccess}
                 className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
-                Guardar Accesos
+                {tr('Guardar Accesos', 'Save Access')}
               </button>
             </div>
           </div>
@@ -950,7 +973,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
           <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-md overflow-hidden my-6">
             <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <h3 className="text-sm font-extrabold">
-                {isNewUser ? 'Crear Nuevo Usuario' : 'Editar Usuario'}
+                {isNewUser ? tr('Crear Nuevo Usuario', 'Create New User') : tr('Editar Usuario', 'Edit User')}
               </h3>
               <button onClick={() => setEditingUser(null)} className="p-1 rounded hover:bg-blue-800">
                 <X className="w-4 h-4" />
@@ -965,11 +988,21 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 const pwdTrimmed = userModalPwd.trim();
                 if (pwdTrimmed.length > 0) {
                   if (pwdTrimmed.length < 6) {
-                    setUserModalError('La contraseña debe tener al menos 6 caracteres.');
+                    setUserModalError(
+                      tr(
+                        'La contraseña debe tener al menos 6 caracteres.',
+                        'Password must be at least 6 characters.'
+                      )
+                    );
                     return;
                   }
                   if (userModalPwd !== userModalPwdConfirm) {
-                    setUserModalError('Las contraseñas ingresadas no coinciden.');
+                    setUserModalError(
+                      tr(
+                        'Las contraseñas ingresadas no coinciden.',
+                        'Entered passwords do not match.'
+                      )
+                    );
                     return;
                   }
                 }
@@ -979,7 +1012,9 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   setEditingUser(null);
                 } catch (err) {
                   setUserModalError(
-                    err instanceof Error ? err.message : 'Error al guardar el usuario.'
+                    err instanceof Error
+                      ? err.message
+                      : tr('Error al guardar el usuario.', 'Failed to save user.')
                   );
                 }
               }}
@@ -992,7 +1027,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               )}
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Nombre Completo</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Nombre Completo', 'Full Name')}</label>
                 <input
                   required
                   value={editingUser.name}
@@ -1001,7 +1036,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Correo Electrónico</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Correo Electrónico', 'Email Address')}</label>
                 <input
                   type="email"
                   required
@@ -1011,7 +1046,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Departamento</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Departamento', 'Department')}</label>
                 <input
                   required
                   value={editingUser.department}
@@ -1020,7 +1055,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Rol</label>
+                <label className="block font-bold text-slate-700 mb-1">{tr('Rol', 'Role')}</label>
                 <select
                   value={editingUser.role}
                   onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
@@ -1030,14 +1065,14 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     .filter((r) => (editingUser.role === 'owner' ? r.id === 'owner' : r.id !== 'owner'))
                     .map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.name}
+                        {getRoleName(r)}
                       </option>
                     ))}
                 </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Expiración de Suscripción (opcional)
+                  {tr('Expiración de Suscripción (opcional)', 'Subscription Expiration (optional)')}
                 </label>
                 <input
                   type="date"
@@ -1064,8 +1099,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     <KeyRound className="w-3.5 h-3.5 text-blue-600" />
                     <span>
                       {isNewUser
-                        ? 'Establecer Contraseña Inicial (opcional)'
-                        : 'Cambiar Contraseña (opcional)'}
+                        ? tr('Establecer Contraseña Inicial (opcional)', 'Set Initial Password (optional)')
+                        : tr('Cambiar Contraseña (opcional)', 'Change Password (optional)')}
                     </span>
                   </label>
                   <button
@@ -1074,7 +1109,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     className="text-[11px] font-bold text-blue-700 hover:underline flex items-center gap-1"
                   >
                     {userModalShowPwd ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                    <span>{userModalShowPwd ? 'Ocultar' : 'Ver'}</span>
+                    <span>{userModalShowPwd ? tr('Ocultar', 'Hide') : tr('Ver', 'Show')}</span>
                   </button>
                 </div>
                 <input
@@ -1083,8 +1118,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   onChange={(e) => setUserModalPwd(e.target.value)}
                   placeholder={
                     isNewUser
-                      ? 'Mínimo 6 caracteres'
-                      : 'Dejar vacío para conservar clave actual'
+                      ? tr('Mínimo 6 caracteres', 'At least 6 characters')
+                      : tr('Dejar vacío para conservar clave actual', 'Leave empty to keep current password')
                   }
                   className="w-full px-3 py-1.5 border border-blue-200 rounded-md bg-white"
                 />
@@ -1093,7 +1128,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     type={userModalShowPwd ? 'text' : 'password'}
                     value={userModalPwdConfirm}
                     onChange={(e) => setUserModalPwdConfirm(e.target.value)}
-                    placeholder="Confirmar contraseña"
+                    placeholder={tr('Confirmar contraseña', 'Confirm password')}
                     className="w-full px-3 py-1.5 border border-blue-200 rounded-md bg-white"
                   />
                 )}
@@ -1105,13 +1140,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   onClick={() => setEditingUser(null)}
                   className="px-4 py-2 rounded-md border border-slate-300 font-bold"
                 >
-                  Cancelar
+                  {tr('Cancelar', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-md bg-emerald-600 text-white font-bold"
                 >
-                  Guardar
+                  {tr('Guardar', 'Save')}
                 </button>
               </div>
             </form>
@@ -1127,7 +1162,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4" />
                 <h3 className="text-sm font-extrabold">
-                  Establecer / Cambiar Contraseña
+                  {tr('Establecer / Cambiar Contraseña', 'Set / Change Password')}
                 </h3>
               </div>
               <button
@@ -1172,7 +1207,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-800 font-bold"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Generar Clave Segura</span>
+                  <span>{tr('Generar Clave Segura', 'Generate Strong Password')}</span>
                 </button>
 
                 {pwdInput.length >= 6 && (
@@ -1187,12 +1222,12 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     {pwdCopied ? (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Copiada</span>
+                        <span>{tr('Copiada', 'Copied')}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Copiar Clave</span>
+                        <span>{tr('Copiar Clave', 'Copy Password')}</span>
                       </>
                     )}
                   </button>
@@ -1201,7 +1236,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Nueva Contraseña (mín. 6 caracteres)
+                  {tr('Nueva Contraseña (mín. 6 caracteres)', 'New Password (min. 6 characters)')}
                 </label>
                 <div className="relative">
                   <input
@@ -1210,7 +1245,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                     minLength={6}
                     value={pwdInput}
                     onChange={(e) => setPwdInput(e.target.value)}
-                    placeholder="Ingresa o genera la contraseña"
+                    placeholder={tr('Ingresa o genera la contraseña', 'Enter or generate password')}
                     className="w-full pl-3 pr-9 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
                   />
                   <button
@@ -1225,7 +1260,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Confirmar Contraseña
+                  {tr('Confirmar Contraseña', 'Confirm Password')}
                 </label>
                 <input
                   type={showPwdInput ? 'text' : 'password'}
@@ -1233,7 +1268,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   minLength={6}
                   value={pwdConfirmInput}
                   onChange={(e) => setPwdConfirmInput(e.target.value)}
-                  placeholder="Repite la contraseña"
+                  placeholder={tr('Repite la contraseña', 'Repeat password')}
                   className="w-full px-3 py-2 border border-blue-200 rounded-md focus:outline-none focus:border-blue-600"
                 />
               </div>
@@ -1241,14 +1276,14 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               <div className="pt-2 border-t border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-blue-950">
-                    Código de recuperación (15 min):
+                    {tr('Código de recuperación (15 min):', 'Recovery code (15 min):')}
                   </span>
                   <button
                     type="button"
                     onClick={handleIssueRecoveryCode}
                     className="px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 border border-red-300 text-red-800 font-bold text-[11px]"
                   >
-                    Generar Código 6 Dígitos
+                    {tr('Generar Código 6 Dígitos', 'Generate 6-Digit Code')}
                   </button>
                 </div>
 
@@ -1256,7 +1291,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-300 flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-bold text-emerald-800 uppercase">
-                        Compártelo con el usuario:
+                        {tr('Compártelo con el usuario:', 'Share with user:')}
                       </div>
                       <div className="font-mono text-base font-extrabold tracking-widest text-emerald-950">
                         {issuedRecovery.code}
@@ -1270,7 +1305,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                       }}
                       className="px-2.5 py-1 rounded bg-white border border-emerald-300 text-emerald-800 font-bold text-[11px]"
                     >
-                      {recoveryCopied ? 'Copiado' : 'Copiar'}
+                      {recoveryCopied ? tr('Copiado', 'Copied') : tr('Copiar', 'Copy')}
                     </button>
                   </div>
                 )}
@@ -1282,13 +1317,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   onClick={() => setPasswordModalUser(null)}
                   className="px-4 py-2 rounded-md border border-slate-300 font-bold"
                 >
-                  Cancelar
+                  {tr('Cancelar', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                 >
-                  Guardar Contraseña
+                  {tr('Guardar Contraseña', 'Save Password')}
                 </button>
               </div>
             </form>
@@ -1302,7 +1337,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
           <div className="bg-white rounded-xl border-2 border-blue-600 w-full max-w-2xl overflow-hidden my-8">
             <div className="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
               <h3 className="text-sm font-extrabold">
-                {isNewRole ? 'Crear Nuevo Rol' : `Editar Rol: ${editingRole.name}`}
+                {isNewRole ? tr('Crear Nuevo Rol', 'Create New Role') : `${tr('Editar Rol:', 'Edit Role:')} ${getRoleName(editingRole)}`}
               </h3>
               <button onClick={() => setEditingRole(null)} className="p-1 rounded hover:bg-blue-800">
                 <X className="w-4 h-4" />
@@ -1319,7 +1354,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nombre del Rol</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Nombre del Rol', 'Role Name')}</label>
                   <input
                     required
                     value={editingRole.name}
@@ -1328,7 +1363,7 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Descripción</label>
+                  <label className="block font-bold text-slate-700 mb-1">{tr('Descripción', 'Description')}</label>
                   <input
                     required
                     value={editingRole.description}
@@ -1341,10 +1376,11 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
               </div>
 
               <div className="space-y-3">
-                <div className="font-bold text-blue-900">Permisos del Rol:</div>
+                <div className="font-bold text-blue-900">{tr('Permisos del Rol:', 'Role Permissions:')}</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {ALL_PERMISSIONS.map((perm) => {
                     const checked = editingRole.permissions.includes(perm.key);
+                    const pText = getPermissionText(perm);
                     return (
                       <button
                         key={perm.key}
@@ -1367,8 +1403,8 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                           <Square className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
                         )}
                         <div>
-                          <div className="font-bold text-slate-900">{perm.name}</div>
-                          <div className="text-[10px] text-slate-500">{perm.category}</div>
+                          <div className="font-bold text-slate-900">{pText.name}</div>
+                          <div className="text-[10px] text-slate-500">{pText.category}</div>
                         </div>
                       </button>
                     );
@@ -1382,13 +1418,13 @@ export const RolesPermissionsManager: React.FC<RolesPermissionsManagerProps> = (
                   onClick={() => setEditingRole(null)}
                   className="px-4 py-2 rounded-md border border-slate-300 font-bold"
                 >
-                  Cancelar
+                  {tr('Cancelar', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-md bg-emerald-600 text-white font-bold"
                 >
-                  Guardar Rol
+                  {tr('Guardar Rol', 'Save Role')}
                 </button>
               </div>
             </form>

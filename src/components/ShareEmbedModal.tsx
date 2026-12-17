@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Link2, Code2, Copy, Check, ExternalLink, QrCode } from 'lucide-react';
 import { Form } from '../types';
+import { useI18n } from '../i18n/I18nContext';
 
 interface ShareEmbedModalProps {
   form: Form;
@@ -15,6 +16,7 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
   onClose,
   onOpenPreview,
 }) => {
+  const { tr } = useI18n();
   const [activeTab, setActiveTab] = useState<'link' | 'embed' | 'qr'>('link');
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -37,7 +39,7 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
         <div className="px-6 py-4 bg-blue-700 text-white flex items-center justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
-              Compartir y Publicar
+              {tr('Compartir y Publicar', 'Share & Publish')}
             </span>
             <h3 className="text-sm font-extrabold">{form.title}</h3>
           </div>
@@ -48,9 +50,9 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
 
         <div className="flex border-b border-blue-200 bg-blue-50/40 px-4">
           {[
-            { id: 'link' as const, label: 'Enlace Directo', icon: Link2 },
-            { id: 'embed' as const, label: 'Insertar HTML', icon: Code2 },
-            { id: 'qr' as const, label: 'Código QR', icon: QrCode },
+            { id: 'link' as const, label: tr('Enlace Directo', 'Direct Link'), icon: Link2 },
+            { id: 'embed' as const, label: tr('Insertar HTML', 'Embed HTML'), icon: Code2 },
+            { id: 'qr' as const, label: tr('Código QR', 'QR Code'), icon: QrCode },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -74,7 +76,10 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
           {activeTab === 'link' && (
             <div className="space-y-4">
               <p className="text-xs text-slate-600">
-                Comparte este enlace directo para que los usuarios completen el formulario en línea:
+                {tr(
+                  'Comparte este enlace directo para que los usuarios completen el formulario en línea:',
+                  'Share this direct link so users can complete the form online:'
+                )}
               </p>
               <div className="flex gap-2">
                 <input
@@ -88,7 +93,7 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1"
                 >
                   {copied === 'link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied === 'link' ? 'Copiado' : 'Copiar'}</span>
+                  <span>{copied === 'link' ? tr('Copiado', 'Copied') : tr('Copiar', 'Copy')}</span>
                 </button>
               </div>
               <button
@@ -99,7 +104,7 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
                 }}
                 className="w-full py-2.5 border border-blue-300 hover:bg-blue-50 text-blue-800 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5"
               >
-                <ExternalLink className="w-3.5 h-3.5" /> Probar en Pantalla Completa
+                <ExternalLink className="w-3.5 h-3.5" /> {tr('Probar en Pantalla Completa', 'Test Full Screen')}
               </button>
             </div>
           )}
@@ -107,7 +112,10 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
           {activeTab === 'embed' && (
             <div className="space-y-3">
               <p className="text-xs text-slate-600 leading-relaxed">
-                Copia este fragmento HTML para incrustar el formulario en sitios WordPress, React, Vue o cualquier CMS web:
+                {tr(
+                  'Copia este fragmento HTML para incrustar el formulario en sitios WordPress, React, Vue o cualquier CMS web:',
+                  'Copy this HTML snippet to embed the form into WordPress, React, Vue, or any web CMS:'
+                )}
               </p>
               <textarea
                 readOnly
@@ -121,7 +129,11 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
                 className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5"
               >
                 {copied === 'embed' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied === 'embed' ? 'Código iFrame Copiado' : 'Copiar Código de Inserción'}</span>
+                <span>
+                  {copied === 'embed'
+                    ? tr('Código iFrame Copiado', 'iFrame Code Copied')
+                    : tr('Copiar Código de Inserción', 'Copy Embed Code')}
+                </span>
               </button>
             </div>
           )}
@@ -146,7 +158,7 @@ export const ShareEmbedModal: React.FC<ShareEmbedModalProps> = ({
                 <rect x="66" y="64" width="22" height="22" fill="#0f172a" />
               </svg>
               <p className="text-xs text-slate-600 text-center">
-                Escanea este código QR para abrir <strong>{form.title}</strong> en móvil.
+                {tr('Escanea este código QR para abrir', 'Scan this QR code to open')} <strong>{form.title}</strong> {tr('en móvil.', 'on mobile.')}
               </p>
             </div>
           )}

@@ -16,8 +16,9 @@ import {
   LogOut,
 } from 'lucide-react';
 import { AppUser, RoleDefinition, SubscriptionState } from '../types';
-import { evaluateUserLockStatus } from '../utils/accessControl';
 import { UserAvatar } from './UserAvatar';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { useI18n } from '../i18n/I18nContext';
 
 export type NavbarTab =
   | 'admin'
@@ -54,18 +55,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   activePlanName = 'Professional',
 }) => {
   const [userDropdownOpen, setUserDropdownOpen] = React.useState(false);
+  const { tr, getRoleName, getLockInfo } = useI18n();
 
   const currentRole = (roles || []).find((r) => r.id === currentUser?.role) || {
     id: currentUser?.role || 'user',
-    name: currentUser?.role || 'Usuario',
-    description: 'Rol de usuario',
+    name: currentUser?.role || tr('Usuario', 'User'),
+    description: tr('Rol de usuario', 'User role'),
     badgeBg: 'bg-emerald-50',
     badgeText: 'text-emerald-800',
     badgeBorder: 'border-emerald-300',
     permissions: [],
   };
 
-  const currentLock = evaluateUserLockStatus(currentUser, globalSubscription);
+  const translatedRoleName = getRoleName(currentRole);
+  const currentLock = getLockInfo(currentUser, globalSubscription);
 
   const canCreateForm = (userPermissions || []).includes('forms.create');
   const canEditForm = (userPermissions || []).includes('forms.edit') || canCreateForm;
@@ -97,7 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium hidden xl:block">
-                Plataforma Empresarial de Formularios
+                {tr('Plataforma Empresarial de Formularios', 'Enterprise Forms Platform')}
               </p>
             </div>
           </div>
@@ -114,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <LayoutDashboard className="w-3.5 h-3.5" />
-                Formularios
+                {tr('Formularios', 'Forms')}
               </button>
 
               {canEditForm && (
@@ -127,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  Constructor
+                  {tr('Constructor', 'Builder')}
                 </button>
               )}
 
@@ -141,7 +144,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   <TableProperties className="w-3.5 h-3.5" />
-                  Respuestas
+                  {tr('Respuestas', 'Submissions')}
                 </button>
               )}
 
@@ -155,7 +158,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Plantillas
+                  {tr('Plantillas', 'Templates')}
                 </button>
               )}
 
@@ -169,7 +172,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Roles y Accesos
+                  {tr('Roles y Accesos', 'Roles & Access')}
                 </button>
               )}
 
@@ -183,7 +186,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   <CreditCard className="w-3.5 h-3.5" />
-                  <span>Suscripción</span>
+                  <span>{tr('Suscripción', 'Billing')}</span>
                 </button>
               )}
 
@@ -196,7 +199,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
-                <span>Mi Perfil</span>
+                <span>{tr('Mi Perfil', 'My Profile')}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded font-bold border ${
                     currentTab === 'profile'
@@ -211,13 +214,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
 
-        {/* Right side: PostgreSQL Download, New Form CTA, User Menu & Logout */}
+        {/* Right side: Language Switcher, PostgreSQL Download, New Form CTA, User Menu & Logout */}
         <div className="flex items-center gap-2 shrink-0">
+          <LanguageSwitcher variant="compact" />
+
           {canDownloadDatabase && !currentLock.isLocked && (
             <button
               onClick={onDownloadPostgres}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold transition-colors border border-blue-700"
-              title="Descargar script y respaldo completo en PostgreSQL (.sql)"
+              title={tr(
+                'Descargar script y respaldo completo en PostgreSQL (.sql)',
+                'Download full PostgreSQL schema and backup script (.sql)'
+              )}
             >
               <Database className="w-3.5 h-3.5" />
               <Download className="w-3 h-3" />
@@ -231,7 +239,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-colors border border-emerald-700"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Nuevo Formulario</span>
+              <span className="hidden xl:inline">{tr('Nuevo Formulario', 'New Form')}</span>
             </button>
           )}
 
@@ -264,7 +272,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         : `${currentRole.badgeBg} ${currentRole.badgeText} ${currentRole.badgeBorder}`
                     }`}
                   >
-                    {currentLock.isLocked ? 'BLOQUEADO' : currentRole.name.split(' ')[0]}
+                    {currentLock.isLocked
+                      ? tr('BLOQUEADO', 'LOCKED')
+                      : translatedRoleName.split(' ')[0]}
                   </span>
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                     {activePlanName}
@@ -303,10 +313,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <span
                         className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${currentRole.badgeBg} ${currentRole.badgeText} ${currentRole.badgeBorder}`}
                       >
-                        {currentRole.name}
+                        {translatedRoleName}
                       </span>
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">
-                        Plan: {activePlanName}
+                        {tr('Plan', 'Plan')}: {activePlanName}
                       </span>
                     </div>
                   </div>
@@ -322,9 +332,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <User className="w-4 h-4 text-blue-600" />
                         <div>
-                          <div>Ver Perfil y Suscripción</div>
+                          <div>{tr('Ver Perfil y Suscripción', 'View Profile & Subscription')}</div>
                           <div className="text-[10px] font-normal text-slate-500">
-                            Tipo de plan, vigencia, permisos y contraseña
+                            {tr(
+                              'Tipo de plan, vigencia, permisos y contraseña',
+                              'Plan type, validity, permissions, and password'
+                            )}
                           </div>
                         </div>
                       </button>
@@ -340,9 +353,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <Database className="w-4 h-4 text-blue-600" />
                         <div>
-                          <div>Descargar BD PostgreSQL (.sql)</div>
+                          <div>{tr('Descargar BD PostgreSQL (.sql)', 'Download PostgreSQL DB (.sql)')}</div>
                           <div className="text-[10px] font-normal text-slate-500">
-                            Esquema completo + datos actuales
+                            {tr('Esquema completo + datos actuales', 'Full schema + current data')}
                           </div>
                         </div>
                       </button>
@@ -356,7 +369,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold text-red-700 hover:bg-red-50 flex items-center gap-2 transition-colors border-t border-slate-100 mt-1 pt-2.5"
                     >
                       <LogOut className="w-4 h-4 text-red-600" />
-                      <span>Cerrar Sesión (Salir)</span>
+                      <span>{tr('Cerrar Sesión (Salir)', 'Sign Out')}</span>
                     </button>
                   </div>
                 </div>
@@ -368,10 +381,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onLogout}
             className="flex items-center gap-1 px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-md text-xs font-bold transition-colors border border-red-700"
-            title="Cerrar sesión y salir"
+            title={tr('Cerrar sesión y salir', 'Sign out and exit')}
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Salir</span>
+            <span className="hidden sm:inline">{tr('Salir', 'Logout')}</span>
           </button>
         </div>
       </div>
